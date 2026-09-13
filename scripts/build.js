@@ -4,9 +4,17 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const SITE = 'https://salarydecoded.com';
 
-const ukSalaries = [20000,22000,25000,28000,30000,32000,34000,35000,40000,45000,50000,55000,60000,65000,70000,75000,80000,85000,90000,95000,100000,110000,125000,150000,175000,200000];
+function range(start, end, step) {
+  const values = [];
+  for (let v = start; v <= end + 0.0001; v += step) values.push(Number(v.toFixed(2)));
+  return values;
+}
+const ukSalaries = [...range(10000,100000,500), ...range(101000,200000,1000), ...range(205000,500000,5000)];
 const usSalaries = [30000,40000,50000,60000,70000,75000,80000,90000,100000,120000,125000,150000,175000,200000,250000];
-const scotlandSalaries = [30000,35000,45000,50000,70000,90000,150000];
+const scotlandSalaries = [20000,25000,30000,35000,40000,45000,50000,60000,70000,80000,90000,100000,125000,150000,200000];
+const hourlyRates = [...range(10,50,0.5), ...range(51,100,1)];
+const monthlyGrosses = range(1000,8000,250);
+const weeklyGrosses = range(250,2000,50);
 const statePages = [
   ['california', 'California', 100000],
   ['california', 'California', 150000],
@@ -36,6 +44,15 @@ const tools = [
   ['tools/biweekly-pay-calculator','Biweekly Pay Calculator','Estimate annual salary as biweekly pay and compare it with monthly or weekly figures.','salaryToHourly'],
   ['tools/overtime-impact-calculator','Overtime Impact Calculator','Model how extra hours can change gross pay, estimated take-home pay and real hourly value.','hourlyToSalary'],
   ['tools/salary-increase-take-home-comparison','Salary Increase Take-Home Comparison','Compare a current salary and new salary using estimated net pay rather than gross pay alone.','compare'],
+  ['tools/net-to-gross-calculator','Net to Gross Salary Calculator','Estimate the gross salary needed for a target take-home amount.','netToGross'],
+  ['tools/pro-rata-salary-calculator','Pro-Rata Salary Calculator','Convert full-time salary into part-time annual, monthly and weekly pay.','proRata'],
+  ['tools/part-time-salary-calculator','Part-Time Salary Calculator','Estimate part-time gross pay and take-home pay from weekly hours.','proRata'],
+  ['tools/pension-contribution-calculator','Pension Contribution Calculator','Estimate how pension contributions change take-home pay.','pension'],
+  ['tools/salary-sacrifice-calculator','Salary Sacrifice Calculator','Model salary sacrifice pension scenarios using the shared UK estimate.','salarySacrifice'],
+  ['tools/student-loan-salary-calculator','Student Loan Salary Calculator','Estimate student-loan deductions alongside tax and National Insurance.','studentLoan'],
+  ['tools/tax-code-calculator','Tax Code Calculator','Understand common UK tax code scenarios and their take-home-pay effect.','taxCode'],
+  ['tools/contractor-day-rate-calculator','Contractor Day Rate Calculator','Convert a day rate into annualised gross income and estimated take-home pay.','dayRate'],
+  ['tools/salary-vs-day-rate-calculator','Salary vs Day Rate Calculator','Compare permanent salary with contractor day-rate scenarios using cautious assumptions.','salaryVsDayRate'],
 ];
 const guidePages = [
   ['guides/biweekly-take-home-pay','Biweekly Take-Home Pay Explained','Understand biweekly pay from annual salary, including why it differs from monthly and weekly estimates.','biweekly'],
@@ -60,6 +77,27 @@ const guidePages = [
   ['guides/low-salary-tax-and-ni','Low Salary Tax and NI','How lower salary levels interact with personal allowance and National Insurance thresholds.','lowsalary'],
   ['guides/uk-vs-us-take-home-pay','UK vs US Take-Home Pay','Why UK and US salary calculators use different deduction models and assumptions.','comparison'],
   ['guides/calculator-assumptions-guide','Calculator Assumptions Guide','Which assumptions matter most when comparing salary calculator results.','methodology'],
+  ['guides/how-uk-income-tax-works','How UK Income Tax Works','How the UK salary calculator applies personal allowance and progressive Income Tax bands.','tax'],
+  ['guides/how-national-insurance-works','How National Insurance Works','How employee National Insurance differs from Income Tax in salary calculations.','tax'],
+  ['guides/how-take-home-pay-is-calculated','How Take-Home Pay Is Calculated','How gross salary becomes annual, monthly and weekly take-home pay.','calculator'],
+  ['guides/how-paye-works','How PAYE Works','How UK payroll usually deducts tax and National Insurance before salary reaches your bank account.','tax'],
+  ['guides/tax-codes-explained','Tax Codes Explained','How common UK tax codes can change the salary-after-tax estimate.','thresholds'],
+  ['guides/personal-allowance-explained','Personal Allowance Explained','How the personal allowance affects lower, middle and high salary estimates.','thresholds'],
+  ['guides/higher-rate-tax-explained','Higher-Rate Tax Explained','What happens when salary enters the UK higher-rate band.','thresholds'],
+  ['guides/additional-rate-tax-explained','Additional-Rate Tax Explained','How additional-rate Income Tax affects very high salary estimates.','highsalary'],
+  ['guides/personal-allowance-taper-over-100000','Personal Allowance Taper Over 100000','Why salaries over 100000 can have a sharper effective deduction rate.','highsalary'],
+  ['guides/salary-sacrifice-explained','Salary Sacrifice Explained','How salary sacrifice can change taxable salary and immediate take-home pay.','pension'],
+  ['guides/workplace-pensions-and-take-home-pay','Workplace Pensions and Take-Home Pay','How pension contributions appear in salary estimates and payslips.','pension'],
+  ['guides/student-loans-and-salary','Student Loans and Salary','How UK student-loan plans affect take-home pay.','student'],
+  ['guides/bonuses-and-tax','Bonuses and Tax','How to think about bonus pay as employment income.','bonus'],
+  ['guides/overtime-and-tax','Overtime and Tax','How extra hours can change gross pay and estimated net pay.','hourly'],
+  ['guides/scotland-income-tax-vs-england-wales-ni','Scotland Income Tax vs England, Wales and NI','Why Scotland needs separate salary estimates.','thresholds'],
+  ['guides/weekly-monthly-payroll-deductions','Weekly and Monthly Payroll Deductions','Why weekly and monthly salary estimates do not always match a single payslip exactly.','weekly'],
+  ['guides/how-to-compare-two-salaries','How to Compare Two Salaries','Compare gross pay, take-home pay, benefits and pay period before judging an offer.','comparison'],
+  ['guides/calculating-hourly-rate-from-salary','Calculating Hourly Rate from Salary','Convert annual salary to hourly pay without hiding the hours assumption.','hourly'],
+  ['guides/calculating-annual-salary-from-hourly-pay','Calculating Annual Salary from Hourly Pay','Annualise an hourly rate using realistic weekly-hours assumptions.','hourly'],
+  ['guides/pro-rata-salary-explained','Pro-Rata Salary Explained','How full-time salary converts into part-time or reduced-hours pay.','hourly'],
+  ['guides/take-home-pay-after-pay-rise','Take-Home Pay After a Pay Rise','Why the net value of a pay rise is smaller than the gross increase.','payrise'],
 ];
 const comparisonPages = [
   [40000,50000,'GBP','uk'],
@@ -96,6 +134,23 @@ function money(n, currency) {
   return sym + Math.round(n).toLocaleString('en-US');
 }
 function pct(n) { return `${(n * 100).toFixed(1)}%`; }
+function plainMoney(n, currency) { return (currency === 'GBP' ? '£' : '$') + Math.round(n).toLocaleString('en-US'); }
+function rateMoney(n) {
+  return '&pound;' + (Number.isInteger(n) ? n.toLocaleString('en-GB') : n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+}
+function nearestAnnualRoute(gross) {
+  return ukSalaries.reduce((best, s) => Math.abs(s - gross) < Math.abs(best - gross) ? s : best, ukSalaries[0]);
+}
+function rateSlug(rate) { return Number.isInteger(rate) ? `${rate}` : `${String(rate).replace('.', '-')}`; }
+function bandedLinks(values, routeForValue, labelForValue, groupForValue) {
+  const groups = new Map();
+  for (const value of values) {
+    const group = groupForValue(value);
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push(value);
+  }
+  return [...groups.entries()].map(([group, vals]) => `<section class="section"><h2>${group}</h2><div class="link-cloud">${vals.map(v=>a(routeForValue(v), labelForValue(v))).join('')}</div></section>`).join('');
+}
 function taxBand(amount, bands) {
   let tax = 0;
   for (const [from, to, rate] of bands) {
@@ -108,7 +163,7 @@ function ukCalc(salary, pensionPct = 0, studentPlan = 'none') {
   const taxableIncome = Math.max(0, salary - pension);
   const allowance = taxableIncome <= 100000 ? 12570 : Math.max(0, 12570 - (taxableIncome - 100000) / 2);
   const taxable = Math.max(0, taxableIncome - allowance);
-  const incomeTax = taxBand(taxable, [[0,37700,0.20],[37700,125140 - 12570,0.40],[125140 - 12570,null,0.45]]);
+  const incomeTax = taxBand(taxable, [[0,37700,0.20],[37700,112570,0.40],[112570,null,0.45]]);
   const ni = Math.max(0, Math.min(salary,50270)-12570)*0.08 + Math.max(0, salary-50270)*0.02;
   const studentThresholds = { plan1: 26065, plan2: 28470, plan4: 32745, plan5: 25000, postgraduate: 21000 };
   const student = studentPlan === 'none' ? 0 : Math.max(0, salary - studentThresholds[studentPlan]) * (studentPlan === 'postgraduate' ? 0.06 : 0.09);
@@ -218,16 +273,38 @@ function layout(page) {
 function hero(h1, lead, cta = '') { return `<section class="hero"><div class="hero-copy"><p class="eyebrow">Understand what your salary is really worth</p><h1>${h1}</h1><p class="lead">${lead}</p>${cta}</div></section>`; }
 function cards(items) { return `<div class="card-grid">${items.map(([r,t,d])=>`<article class="card"><h3>${a(r,t)}</h3><p>${d}</p></article>`).join('')}</div>`; }
 function calcBox(kind) {
-  const title = { salaryToHourly:'Convert salary into usable pay figures', hourlyToSalary:'Convert hourly pay into salary', payRise:'Estimate the value of a raise', compare:'Compare two salary outcomes', bonus:'Estimate a bonus impact' }[kind] || 'Try the calculator';
+  const title = {
+    salaryToHourly:'Convert salary into usable pay figures',
+    hourlyToSalary:'Convert hourly pay into salary',
+    payRise:'Estimate the value of a raise',
+    compare:'Compare two salary outcomes',
+    bonus:'Estimate a bonus impact',
+    netToGross:'Estimate gross salary from target net pay',
+    proRata:'Convert full-time pay into part-time pay',
+    pension:'Estimate pension impact on take-home pay',
+    salarySacrifice:'Model salary sacrifice take-home impact',
+    studentLoan:'Estimate student-loan deductions',
+    taxCode:'Test common tax code assumptions',
+    dayRate:'Convert day rate into annual salary',
+    salaryVsDayRate:'Compare salary with day-rate work'
+  }[kind] || 'Try the calculator';
   const copy = {
     salaryToHourly: 'Turn an annual salary into hourly, monthly and weekly equivalents for quick pay planning.',
     hourlyToSalary: 'Convert an hourly rate into annual salary equivalents before comparing offers or schedules.',
     payRise: 'Estimate how a higher salary changes take-home pay rather than only looking at gross income.',
     compare: 'Compare two salaries side by side using estimated net pay and monthly difference.',
-    bonus: 'Model a one-off bonus separately from recurring salary so the result is easier to interpret.'
+    bonus: 'Model a one-off bonus separately from recurring salary so the result is easier to interpret.',
+    netToGross: 'Enter a target annual take-home amount and estimate the gross salary that may be needed.',
+    proRata: 'Adjust a full-time salary by weekly hours and inspect the estimated take-home pay.',
+    pension: 'Compare no-pension and pension-contribution scenarios from the same salary.',
+    salarySacrifice: 'Estimate how reducing gross salary for pension sacrifice changes tax, NI and take-home pay.',
+    studentLoan: 'Compare student-loan plan scenarios without sending personal details anywhere.',
+    taxCode: 'Use common allowance assumptions to understand why tax code differences can change net pay.',
+    dayRate: 'Annualise a contractor day rate using working-day assumptions, then estimate PAYE-style take-home pay.',
+    salaryVsDayRate: 'Compare a permanent salary with an annualised day-rate scenario using clear assumptions.'
   }[kind] || 'Use this calculator as a practical estimate before reading the worked examples below.';
-  const amountLabel = kind === 'hourlyToSalary' ? 'Hourly rate' : kind === 'bonus' ? 'Base salary' : 'Salary / starting amount';
-  const compareLabel = kind === 'bonus' ? 'Bonus amount' : kind === 'compare' ? 'Second salary' : 'Comparison amount';
+  const amountLabel = kind === 'hourlyToSalary' ? 'Hourly rate' : kind === 'bonus' ? 'Base salary' : kind === 'netToGross' ? 'Target annual take-home' : kind === 'dayRate' || kind === 'salaryVsDayRate' ? 'Day rate' : 'Salary / starting amount';
+  const compareLabel = kind === 'bonus' ? 'Bonus amount' : kind === 'compare' || kind === 'salaryVsDayRate' ? 'Second salary' : kind === 'proRata' ? 'Actual weekly hours' : kind === 'dayRate' ? 'Working days per year' : 'Comparison amount';
   return `<section class="calculator app-surface calculator--${kind}" data-calculator="${kind}">
     <div class="tool-heading"><p class="eyebrow">Interactive estimate</p><h2>${title}</h2><p>${copy}</p></div>
     <div class="form-grid">
@@ -297,6 +374,113 @@ function ukSalaryPage(salary) {
       ['Does pension change the result?','Yes. Pension contributions reduce immediate take-home pay and may also change taxable pay depending on the arrangement.'],
       ['Does this include Scotland?','No. V1 UK salary pages use the England, Wales and Northern Ireland Income Tax structure unless a page says otherwise.']
     ], `uk/${salary}-salary`)
+  });
+}
+function salaryBandLabel(salary) {
+  if (salary < 20000) return '£10k-£20k salary pages';
+  if (salary < 30000) return '£20k-£30k salary pages';
+  if (salary < 40000) return '£30k-£40k salary pages';
+  if (salary < 50000) return '£40k-£50k salary pages';
+  if (salary < 75000) return '£50k-£75k salary pages';
+  if (salary < 100000) return '£75k-£100k salary pages';
+  if (salary < 150000) return '£100k-£150k salary pages';
+  if (salary < 200000) return '£150k-£200k salary pages';
+  return '£200k+ salary pages';
+}
+function ukSalariesHubPage() {
+  return hub('uk/salaries','UK Salary After Tax Pages | SalaryDecoded','Browse UK salary-after-tax pages from 10000 to 500000 with annual, monthly, weekly and hourly estimates.','UK Salary After Tax Pages','SalaryDecoded publishes a controlled UK salary grid where each page has calculation tables, pay-period views, nearby comparisons and threshold context.',
+    `<section class="section"><h2>How this salary library is built</h2><p>The annual salary grid uses &pound;500 intervals through &pound;100,000, &pound;1,000 intervals through &pound;200,000, then &pound;5,000 intervals through &pound;500,000. That keeps common salary searches precise without creating unnecessary one-pound variants.</p>${table([['Range','Increment','Reason'],['&pound;10,000-&pound;100,000','&pound;500','Common salary and pay-rise searches'],['&pound;101,000-&pound;200,000','&pound;1,000','High-income and taper-zone interpretation'],['&pound;205,000-&pound;500,000','&pound;5,000','Very high income context without excessive pages']])}</section>` +
+    bandedLinks(ukSalaries, s=>`uk/${s}-salary`, s=>`${money(s,'GBP')} salary`, salaryBandLabel)
+  );
+}
+function hourlyBandLabel(rate) {
+  if (rate < 15) return '£10-£15 per hour';
+  if (rate < 20) return '£15-£20 per hour';
+  if (rate < 30) return '£20-£30 per hour';
+  if (rate < 50) return '£30-£50 per hour';
+  return '£50-£100 per hour';
+}
+function hourlyRoute(rate) { return `uk/hourly/${rateSlug(rate)}-per-hour`; }
+function hourlyPage(rate) {
+  const defaultHours = 37.5;
+  const annual = rate * defaultHours * 52;
+  const c = ukCalc(annual);
+  const alternatives = [20,25,30,35,37.5,40].map(h => {
+    const gross = rate * h * 52;
+    const calc = ukCalc(gross);
+    return [`${h} hours`, money(gross,'GBP'), money(calc.net,'GBP'), money(calc.monthly,'GBP')];
+  });
+  const nearest = nearestAnnualRoute(annual);
+  return layout({ route:hourlyRoute(rate), title:`${rateMoney(rate)} Per Hour After Tax UK | SalaryDecoded`, description:`Convert ${rateMoney(rate)} per hour into annual salary, monthly pay, weekly pay and estimated UK take-home pay.`, body:
+    crumbs([['','Home'],['uk','UK'],['uk/hourly','Hourly Pay'],[hourlyRoute(rate),`${rateMoney(rate)} per hour`]]) +
+    hero(`${rateMoney(rate)} Per Hour After Tax UK`, `${rateMoney(rate)} per hour is about ${money(annual,'GBP')} gross per year on a 37.5-hour week, with estimated take-home pay of ${money(c.net,'GBP')}.`) +
+    resultPanel([
+      ['Hourly rate', rateMoney(rate), 'gross before tax'],
+      ['Annual gross', money(annual,'GBP'), '37.5 hours/week'],
+      ['Annual take-home', money(c.net,'GBP'), 'estimated'],
+      ['Monthly take-home', money(c.monthly,'GBP'), 'estimated'],
+      ['Weekly take-home', money(c.weekly,'GBP'), 'estimated'],
+      ['Nearest salary page', a(`uk/${nearest}-salary`, money(nearest,'GBP')), 'annual route']
+    ], 'Hourly page estimate using 37.5 hours per week as the default, with alternatives shown below.') +
+    `<section class="answer"><h2>Direct answer</h2><p>At ${rateMoney(rate)} per hour, a 37.5-hour week gives about <strong>${money(annual,'GBP')} gross per year</strong>. The estimated monthly take-home pay is <strong>${money(c.monthly,'GBP')}</strong> before optional pension or student-loan deductions.</p></section>` +
+    `<section class="section"><h2>Hours comparison</h2>${table([['Weekly hours','Annual gross','Estimated annual net','Estimated monthly net'],...alternatives])}</section>` +
+    `<section class="section"><h2>Related routes</h2><div class="link-cloud">${a('tools/hourly-to-salary','Hourly to salary calculator')} ${a('tools/salary-to-hourly','Salary to hourly calculator')} ${a(`uk/${nearest}-salary`,`${money(nearest,'GBP')} salary page`)} ${a('guides/calculating-annual-salary-from-hourly-pay','Annual salary from hourly pay')}</div></section>` +
+    faq([
+      [`What is ${rateMoney(rate)} per hour as a salary?`, `At 37.5 hours per week, it is about ${money(annual,'GBP')} gross per year.`],
+      ['Why do hours matter?','Hourly-to-salary conversion depends directly on weekly hours and working weeks.'],
+      ['Is this exact payroll?','No. It is an educational estimate using simplified UK PAYE assumptions.']
+    ], hourlyRoute(rate))
+  });
+}
+function monthlyRoute(amount) { return `uk/monthly/${amount}-per-month`; }
+function monthlyPage(amount) {
+  const annual = amount * 12;
+  const c = ukCalc(annual);
+  const nearest = nearestAnnualRoute(annual);
+  return layout({ route:monthlyRoute(amount), title:`${money(amount,'GBP')} Per Month After Tax UK | SalaryDecoded`, description:`Convert ${plainMoney(amount,'GBP')} gross per month into annual salary, weekly pay and estimated UK take-home pay.`, body:
+    crumbs([['','Home'],['uk','UK'],['uk/monthly','Monthly Pay'],[monthlyRoute(amount),`${money(amount,'GBP')} per month`]]) +
+    hero(`${money(amount,'GBP')} Per Month After Tax UK`, `${money(amount,'GBP')} gross per month is ${money(annual,'GBP')} gross per year, with estimated monthly take-home pay of ${money(c.monthly,'GBP')}.`) +
+    resultPanel([
+      ['Monthly gross', money(amount,'GBP'), 'before tax'],
+      ['Annual gross', money(annual,'GBP'), 'annualised'],
+      ['Monthly take-home', money(c.monthly,'GBP'), 'estimated'],
+      ['Weekly take-home', money(c.weekly,'GBP'), 'estimated'],
+      ['Income Tax', money(c.incomeTax,'GBP'), 'annual estimate'],
+      ['National Insurance', money(c.ni,'GBP'), 'annual estimate']
+    ], 'Monthly gross pay annualised and estimated through the same UK salary engine.') +
+    `<section class="section"><h2>Monthly pay breakdown</h2>${table([['Item','Estimate'],['Gross per month',money(amount,'GBP')],['Annualised gross',money(annual,'GBP')],['Estimated annual take-home',money(c.net,'GBP')],['Estimated monthly take-home',money(c.monthly,'GBP')],['Estimated weekly take-home',money(c.weekly,'GBP')],['Hourly gross equivalent',money(annual/(37.5*52),'GBP')]])}</section>` +
+    `<section class="section"><h2>Related routes</h2><div class="link-cloud">${a('uk/monthly-take-home-pay','Monthly take-home hub')} ${a('tools/monthly-salary-calculator','Monthly salary calculator')} ${a(`uk/${nearest}-salary`,`${money(nearest,'GBP')} salary page`)} ${a('guides/annual-to-monthly-salary','Annual to monthly salary')}</div></section>` +
+    faq([
+      [`What annual salary is ${money(amount,'GBP')} per month?`, `It annualises to ${money(annual,'GBP')} gross salary.`],
+      ['Is monthly gross the same as monthly take-home?','No. Take-home pay is after estimated Income Tax and employee National Insurance.'],
+      ['Why link to an annual salary page?','Most contracts are annual salaries, so the nearest annual page gives fuller tax-band context.']
+    ], monthlyRoute(amount))
+  });
+}
+function weeklyRoute(amount) { return `uk/weekly/${amount}-per-week`; }
+function weeklyPage(amount) {
+  const annual = amount * 52;
+  const monthlyGross = annual / 12;
+  const c = ukCalc(annual);
+  const nearest = nearestAnnualRoute(annual);
+  return layout({ route:weeklyRoute(amount), title:`${money(amount,'GBP')} Per Week After Tax UK | SalaryDecoded`, description:`Convert ${plainMoney(amount,'GBP')} gross per week into annual salary, monthly pay and estimated UK take-home pay.`, body:
+    crumbs([['','Home'],['uk','UK'],['uk/weekly','Weekly Pay'],[weeklyRoute(amount),`${money(amount,'GBP')} per week`]]) +
+    hero(`${money(amount,'GBP')} Per Week After Tax UK`, `${money(amount,'GBP')} gross per week is ${money(annual,'GBP')} gross per year, with estimated weekly take-home pay of ${money(c.weekly,'GBP')}.`) +
+    resultPanel([
+      ['Weekly gross', money(amount,'GBP'), 'before tax'],
+      ['Annual gross', money(annual,'GBP'), 'annualised'],
+      ['Weekly take-home', money(c.weekly,'GBP'), 'estimated'],
+      ['Monthly take-home', money(c.monthly,'GBP'), 'estimated'],
+      ['Income Tax', money(c.incomeTax,'GBP'), 'annual estimate'],
+      ['National Insurance', money(c.ni,'GBP'), 'annual estimate']
+    ], 'Weekly gross pay annualised through the same UK salary engine.') +
+    `<section class="section"><h2>Weekly pay breakdown</h2>${table([['Item','Estimate'],['Gross per week',money(amount,'GBP')],['Gross per month equivalent',money(monthlyGross,'GBP')],['Annualised gross',money(annual,'GBP')],['Estimated annual take-home',money(c.net,'GBP')],['Estimated weekly take-home',money(c.weekly,'GBP')],['Hourly gross equivalent',money(annual/(37.5*52),'GBP')]])}</section>` +
+    `<section class="section"><h2>Related routes</h2><div class="link-cloud">${a('uk/weekly-take-home-pay','Weekly take-home hub')} ${a('tools/weekly-salary-calculator','Weekly salary calculator')} ${a(`uk/${nearest}-salary`,`${money(nearest,'GBP')} salary page`)} ${a('guides/annual-to-weekly-salary','Annual to weekly salary')}</div></section>` +
+    faq([
+      [`What annual salary is ${money(amount,'GBP')} per week?`, `It annualises to ${money(annual,'GBP')} gross salary.`],
+      ['Is weekly gross the same as weekly take-home?','No. Take-home pay is after estimated Income Tax and employee National Insurance.'],
+      ['Why can payslips differ?','Real payroll can include tax-code adjustments, pension, student-loan deductions and timing differences.']
+    ], weeklyRoute(amount))
   });
 }
 function scotlandSalaryPage(salary) {
@@ -496,17 +680,27 @@ function generate() {
   write('assets/style.css', `:root{--ink:#17212b;--muted:#5d6875;--line:#dce3ea;--bg:#f7fafc;--panel:#fff;--accent:#126b6f;--accent2:#9b5b1a}*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--bg);line-height:1.6}.site-header,.site-footer{background:#fff;border-bottom:1px solid var(--line);padding:16px clamp(18px,4vw,56px);display:flex;gap:24px;align-items:center;justify-content:space-between}.site-footer{border-top:1px solid var(--line);border-bottom:0;display:block}.brand{font-weight:800;color:var(--ink);text-decoration:none;font-size:1.25rem}nav a,.link-cloud a,.actions a{color:var(--accent);font-weight:700;margin-right:14px}.hero{padding:58px clamp(18px,6vw,84px);background:linear-gradient(120deg,#eef8f7,#fff7ec);border-bottom:1px solid var(--line)}h1{font-size:clamp(2rem,4vw,4.2rem);line-height:1.05;margin:0 0 14px}h2{font-size:1.55rem;margin:0 0 12px}.lead{font-size:1.2rem;max-width:780px}.eyebrow{font-weight:800;color:var(--accent2);text-transform:uppercase;font-size:.78rem;letter-spacing:.08em}.section,.answer,.calculator{max-width:1060px;margin:0 auto;padding:34px 20px}.answer{background:#fff;border:1px solid var(--line);border-radius:8px;margin-top:28px}.card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}.card,.calculator,.table-wrap{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px}.card h3{margin:0 0 8px}.table-wrap{overflow:auto;padding:0}table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left}th{background:#eef5f5}.breadcrumbs{max-width:1060px;margin:16px auto 0;padding:0 20px;color:var(--muted)}.breadcrumbs span{margin-right:8px}.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}label{font-weight:700}input,select,button{width:100%;padding:12px;border:1px solid var(--line);border-radius:6px;font:inherit}button{background:var(--accent);color:#fff;border:0;margin-top:12px;font-weight:800}.result{margin-top:14px;padding:14px;background:#eef8f7;border-radius:6px}.link-cloud{display:flex;flex-wrap:wrap;gap:10px}.link-cloud a{background:#fff;border:1px solid var(--line);border-radius:999px;padding:8px 12px;text-decoration:none}.faq details{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:10px 0}@media(max-width:720px){.site-header{display:block}.site-header nav{margin-top:10px}.hero{padding-top:38px}}`);
   write('assets/style.css', premiumCss() + brandCss());
   write('assets/favicon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#101820"/><path d="M13 42h38" stroke="#2fb7a3" stroke-width="6" stroke-linecap="round"/><path d="M15 34l8-17 9 17 11-25" fill="none" stroke="#d9962b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 49h12M30 49h8M43 49h8" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/></svg>`);
-  write('assets/calculators.js', `(()=>{function gbp(n){return '£'+Math.round(n).toLocaleString('en-GB')}function usd(n){return '$'+Math.round(n).toLocaleString('en-US')}function uk(s,p=0){let pen=s*p/100,t=Math.max(0,s-pen),pa=t<=100000?12570:Math.max(0,12570-(t-100000)/2),taxable=Math.max(0,t-pa),it=Math.max(0,Math.min(taxable,37700))*0.2+Math.max(0,Math.min(taxable,112570)-37700)*0.4+Math.max(0,taxable-112570)*0.45,ni=Math.max(0,Math.min(s,50270)-12570)*0.08+Math.max(0,s-50270)*0.02,net=s-pen-it-ni;return{net,monthly:net/12,weekly:net/52}}function us(s){let taxable=Math.max(0,s-15000),bands=[[0,11925,.1],[11925,48475,.12],[48475,103350,.22],[103350,197300,.24],[197300,250525,.32],[250525,626350,.35],[626350,1e12,.37]],fed=0;for(let b of bands)if(taxable>b[0])fed+=(Math.min(taxable,b[1])-b[0])*b[2];let fica=Math.min(s,176100)*.062+s*.0145+Math.max(0,s-200000)*.009,net=s-fed-fica;return{net,monthly:net/12,weekly:net/52}}document.querySelectorAll('[data-calculator]').forEach(box=>{let btn=box.querySelector('[data-action]'),out=box.querySelector('[data-output]');btn&&btn.addEventListener('click',()=>{let kind=box.dataset.calculator,amount=+box.querySelector('[data-input=amount]').value||0,cmp=+box.querySelector('[data-input=compare]').value||0,region=box.querySelector('[data-input=region]').value,p=+box.querySelector('[data-input=pension]').value||0,hours=region==='uk'?1950:2080,hoursText=region==='uk'?'37.5 hours a week / 1,950 hours a year':'40 hours a week / 2,080 hours a year',fmt=region==='uk'?gbp:usd,calc=region==='uk'?uk(amount,p):us(amount),calc2=region==='uk'?uk(cmp,p):us(cmp);if(kind==='salaryToHourly')out.innerHTML='<strong>Base salary:</strong> '+fmt(amount)+' gross is about '+fmt(amount/hours)+' per hour before tax, based on '+hoursText+'.<br><strong>Estimated monthly take-home:</strong> '+fmt(calc.monthly)+'.<br><strong>Comparison salary:</strong> '+fmt(cmp)+' gross is about '+fmt(cmp/hours)+' per hour before tax and '+fmt(calc2.monthly)+' estimated monthly take-home.<br><strong>Difference:</strong> '+fmt(calc2.net-calc.net)+' per year, or '+fmt((calc2.net-calc.net)/12)+' per month after estimated deductions.';else if(kind==='hourlyToSalary'){let sal=amount*hours,c=region==='uk'?uk(sal,p):us(sal);out.innerHTML='<strong>Hourly rate:</strong> '+fmt(amount)+' per hour is about '+fmt(sal)+' gross per year, based on '+hoursText+'.<br><strong>Estimated annual take-home:</strong> '+fmt(c.net)+'.<br><strong>Estimated monthly take-home:</strong> '+fmt(c.monthly)+'.'}else if(kind==='compare'||kind==='payRise')out.innerHTML='<strong>Starting salary:</strong> '+fmt(amount)+' gives about '+fmt(calc.monthly)+' estimated monthly take-home.<br><strong>Comparison salary:</strong> '+fmt(cmp)+' gives about '+fmt(calc2.monthly)+' estimated monthly take-home.<br><strong>Difference:</strong> '+fmt(calc2.net-calc.net)+' per year, or '+fmt((calc2.net-calc.net)/12)+' per month.';else if(kind==='bonus')out.innerHTML='<strong>Base salary:</strong> '+fmt(amount)+'.<br><strong>Salary plus bonus:</strong> '+fmt(cmp)+'.<br><strong>Estimated retained amount:</strong> '+fmt(calc2.net-calc.net)+' after comparing salary alone with salary plus bonus.';});});})();`);
+  write('assets/calculators.js', `(()=>{function gbp(n){return '£'+Math.round(n).toLocaleString('en-GB')}function usd(n){return '$'+Math.round(n).toLocaleString('en-US')}function taxBand(a,b){let t=0;for(let x of b)if(a>x[0])t+=(Math.min(a,x[1]??a)-x[0])*x[2];return Math.max(0,t)}function uk(s,p=0,plan='none'){let pen=s*p/100,t=Math.max(0,s-pen),pa=t<=100000?12570:Math.max(0,12570-(t-100000)/2),taxable=Math.max(0,t-pa),it=taxBand(taxable,[[0,37700,.2],[37700,112570,.4],[112570,null,.45]]),ni=Math.max(0,Math.min(s,50270)-12570)*.08+Math.max(0,s-50270)*.02,ths={plan1:26065,plan2:28470,plan4:32745,plan5:25000,postgraduate:21000},st=plan==='none'?0:Math.max(0,s-ths[plan])*(plan==='postgraduate'?.06:.09),net=s-pen-it-ni-st;return{gross:s,net,monthly:net/12,weekly:net/52,tax:it,ni,pen,student:st}}function us(s){let taxable=Math.max(0,s-15000),fed=taxBand(taxable,[[0,11925,.1],[11925,48475,.12],[48475,103350,.22],[103350,197300,.24],[197300,250525,.32],[250525,626350,.35],[626350,null,.37]]),fica=Math.min(s,176100)*.062+s*.0145+Math.max(0,s-200000)*.009,net=s-fed-fica;return{gross:s,net,monthly:net/12,weekly:net/52,tax:fed,ni:fica}}function grossForNet(target){let lo=0,hi=900000;for(let i=0;i<36;i++){let mid=(lo+hi)/2;if(uk(mid).net<target)lo=mid;else hi=mid}return hi}document.querySelectorAll('[data-calculator]').forEach(box=>{let btn=box.querySelector('[data-action]'),out=box.querySelector('[data-output]');btn&&btn.addEventListener('click',()=>{let kind=box.dataset.calculator,amount=+box.querySelector('[data-input=amount]').value||0,cmp=+box.querySelector('[data-input=compare]').value||0,region=box.querySelector('[data-input=region]').value,p=+box.querySelector('[data-input=pension]').value||0,hours=region==='uk'?1950:2080,hoursText=region==='uk'?'37.5 hours a week / 1,950 hours a year':'40 hours a week / 2,080 hours a year',fmt=region==='uk'?gbp:usd,calc=region==='uk'?uk(amount,p):us(amount),calc2=region==='uk'?uk(cmp,p):us(cmp);if(kind==='salaryToHourly')out.innerHTML='<strong>Base salary:</strong> '+fmt(amount)+' gross is about '+fmt(amount/hours)+' per hour before tax, based on '+hoursText+'.<br><strong>Estimated monthly take-home:</strong> '+fmt(calc.monthly)+'.<br><strong>Comparison salary:</strong> '+fmt(cmp)+' gross is about '+fmt(cmp/hours)+' per hour before tax and '+fmt(calc2.monthly)+' estimated monthly take-home.<br><strong>Difference:</strong> '+fmt(calc2.net-calc.net)+' per year, or '+fmt((calc2.net-calc.net)/12)+' per month after estimated deductions.';else if(kind==='hourlyToSalary'){let sal=amount*hours,c=region==='uk'?uk(sal,p):us(sal);out.innerHTML='<strong>Hourly rate:</strong> '+fmt(amount)+' per hour is about '+fmt(sal)+' gross per year, based on '+hoursText+'.<br><strong>Estimated annual take-home:</strong> '+fmt(c.net)+'.<br><strong>Estimated monthly take-home:</strong> '+fmt(c.monthly)+'.'}else if(kind==='compare'||kind==='payRise')out.innerHTML='<strong>Starting salary:</strong> '+fmt(amount)+' gives about '+fmt(calc.monthly)+' estimated monthly take-home.<br><strong>Comparison salary:</strong> '+fmt(cmp)+' gives about '+fmt(calc2.monthly)+' estimated monthly take-home.<br><strong>Difference:</strong> '+fmt(calc2.net-calc.net)+' per year, or '+fmt((calc2.net-calc.net)/12)+' per month.';else if(kind==='bonus')out.innerHTML='<strong>Base salary:</strong> '+fmt(amount)+'.<br><strong>Salary plus bonus:</strong> '+fmt(amount+cmp)+'.<br><strong>Estimated retained bonus:</strong> '+fmt((region==='uk'?uk(amount+cmp,p):us(amount+cmp)).net-calc.net)+' after comparing salary alone with salary plus bonus.';else if(kind==='netToGross'){let g=grossForNet(amount),c=uk(g,p);out.innerHTML='<strong>Target take-home:</strong> '+gbp(amount)+'.<br><strong>Estimated gross required:</strong> '+gbp(g)+'.<br><strong>Estimated monthly take-home:</strong> '+gbp(c.monthly)+'.'}else if(kind==='proRata'){let pro=amount*(cmp||30)/37.5,c=uk(pro,p);out.innerHTML='<strong>Pro-rata salary:</strong> '+gbp(pro)+' based on '+(cmp||30)+' hours versus 37.5 full-time hours.<br><strong>Estimated monthly take-home:</strong> '+gbp(c.monthly)+'.'}else if(kind==='pension'||kind==='salarySacrifice'){let no=uk(amount,0),withP=uk(amount,p);out.innerHTML='<strong>No pension scenario:</strong> '+gbp(no.monthly)+' monthly take-home.<br><strong>'+p+'% pension/sacrifice scenario:</strong> '+gbp(withP.monthly)+' monthly take-home with '+gbp(withP.pen)+' annual gross contribution modelled.';}else if(kind==='studentLoan'){let p2=uk(amount,p,'plan2'),pg=uk(amount,p,'postgraduate');out.innerHTML='<strong>Plan 2 estimate:</strong> '+gbp(p2.student)+' annual student-loan deduction and '+gbp(p2.monthly)+' monthly take-home.<br><strong>Postgraduate estimate:</strong> '+gbp(pg.student)+' annual deduction and '+gbp(pg.monthly)+' monthly take-home.';}else if(kind==='taxCode'){let standard=uk(amount,p),br=amount*.2,ot=taxBand(amount,[[0,37700,.2],[37700,112570,.4],[112570,null,.45]]);out.innerHTML='<strong>Standard allowance model:</strong> '+gbp(standard.tax)+' Income Tax.<br><strong>BR-style flat 20% illustration:</strong> '+gbp(br)+'.<br><strong>0T-style no allowance illustration:</strong> '+gbp(ot)+'.'}else if(kind==='dayRate'){let days=cmp||220,gross=amount*days,c=uk(gross,p);out.innerHTML='<strong>Annualised gross:</strong> '+gbp(gross)+' based on '+days+' working days.<br><strong>PAYE-style annual take-home estimate:</strong> '+gbp(c.net)+'.<br><strong>Monthly equivalent:</strong> '+gbp(c.monthly)+'.'}else if(kind==='salaryVsDayRate'){let days=220,contract=amount*days,sal=uk(cmp,p),day=uk(contract,p);out.innerHTML='<strong>Day-rate annualised gross:</strong> '+gbp(contract)+' based on 220 days.<br><strong>Permanent salary net:</strong> '+gbp(sal.net)+'.<br><strong>Day-rate PAYE-style net:</strong> '+gbp(day.net)+'.'};});});})();`);
   const pages = [];
   const add = (route, html) => { pages.push(route); write(fileFor(route), html); };
   add('', home());
-  add('uk', hub('uk','UK Salary and Take-Home Pay | SalaryDecoded','UK salary calculators, salary guides, Scottish salary pages and take-home-pay explanations using transparent assumptions.','UK Salary and Take-Home Pay','Start with UK gross salary, then inspect estimated Income Tax, National Insurance, pension scenarios and pay-period equivalents.', `<section class="section"><h2>UK calculator routes</h2>${cards([['uk/salary-calculator','UK salary calculator','Interactive UK take-home-pay estimate.'],['uk/salary-guides','UK salary guides','Selected salary examples from &pound;20,000 to &pound;200,000.'],['uk/scotland','Scotland salary after tax','Separate Scottish Income Tax examples where the calculation differs.'],['uk/monthly-take-home-pay','Monthly take-home pay','Understand annual-to-monthly salary conversion.'],['uk/weekly-take-home-pay','Weekly take-home pay','Convert annual salary into weekly planning numbers.'],['guides/biweekly-take-home-pay','Biweekly take-home pay','Answer two-week pay-period searches without duplicating salary pages.']])}</section>`));
-  add('uk/salary-calculator', hub('uk/salary-calculator','UK Salary Calculator | SalaryDecoded','Estimate UK salary after tax, including Income Tax, National Insurance and pension contribution examples.','UK Salary Calculator','Use the calculator for a fast UK take-home-pay estimate, then compare against selected salary guide pages.', calcBox('salaryToHourly') + `<section class="section"><h2>Selected salary guides</h2><div class="link-cloud">${ukSalaries.map(s=>a(`uk/${s}-salary`,money(s,'GBP'))).join('')} ${a('uk/scotland','Scotland salary pages')}</div></section>`));
-  add('uk/salary-guides', hub('uk/salary-guides','UK Salary Guides | SalaryDecoded','Selected UK salary-after-tax examples chosen for common salary levels and tax-threshold usefulness.','UK Salary Guides','These salary pages are selected deliberately: common salaries, threshold areas and high-income examples with real calculation differences.', `<section class="section"><h2>Selected UK salaries</h2><div class="link-cloud">${ukSalaries.map(s=>a(`uk/${s}-salary`,`${money(s,'GBP')} salary`)).join('')}</div></section>`));
+  const popularUk = [20000,25000,30000,35000,40000,45000,50000,60000,70000,75000,90000,100000,125000,150000,200000,250000,500000];
+  add('uk', hub('uk','UK Salary and Take-Home Pay | SalaryDecoded','UK salary calculators, salary guides, Scottish salary pages and take-home-pay explanations using transparent assumptions.','UK Salary and Take-Home Pay','Start with UK gross salary, then inspect estimated Income Tax, National Insurance, pension scenarios and pay-period equivalents.', `<section class="section"><h2>UK calculator routes</h2>${cards([['uk/salary-calculator','UK salary calculator','Interactive UK take-home-pay estimate.'],['uk/salaries','UK salary pages','Annual salary pages from &pound;10,000 to &pound;500,000.'],['uk/hourly','Hourly pay pages','Convert hourly rates into salary and take-home estimates.'],['uk/monthly','Monthly gross pay pages','Convert gross monthly pay into annual and net estimates.'],['uk/weekly','Weekly gross pay pages','Convert weekly pay into annual and net estimates.'],['uk/calculators','UK calculator library','Net-to-gross, pro-rata, pension, student loan and day-rate calculators.'],['uk/guides','UK tax and pay guides','Income Tax, NI, PAYE, tax codes and pay-period explainers.'],['uk/scotland','Scotland salary after tax','Separate Scottish Income Tax examples where the calculation differs.']])}</section>`));
+  add('uk/salary-calculator', hub('uk/salary-calculator','UK Salary Calculator | SalaryDecoded','Estimate UK salary after tax, including Income Tax, National Insurance and pension contribution examples.','UK Salary Calculator','Use the calculator for a fast UK take-home-pay estimate, then compare against salary guide pages.', calcBox('salaryToHourly') + `<section class="section"><h2>Popular salary guides</h2><div class="link-cloud">${popularUk.map(s=>a(`uk/${s}-salary`,money(s,'GBP'))).join('')} ${a('uk/salaries','Browse all UK salary pages')} ${a('uk/scotland','Scotland salary pages')}</div></section>`));
+  add('uk/salary-guides', hub('uk/salary-guides','UK Salary Guides | SalaryDecoded','UK salary-after-tax examples chosen for common salary levels, threshold usefulness and high-income interpretation.','UK Salary Guides','Use this entry point for common salary examples, or browse the full salary library by band.', `<section class="section"><h2>Common UK salaries</h2><div class="link-cloud">${popularUk.map(s=>a(`uk/${s}-salary`,`${money(s,'GBP')} salary`)).join('')} ${a('uk/salaries','Full UK salary library')}</div></section>`));
+  add('uk/salaries', ukSalariesHubPage());
+  add('uk/hourly', hub('uk/hourly','Hourly Pay After Tax UK | SalaryDecoded','Convert hourly rates from 10 to 100 per hour into annual salary, monthly pay and estimated UK take-home pay.','Hourly Pay After Tax UK','Hourly pay depends on weekly hours. These pages show annualised gross salary, estimated deductions and alternative weekly-hours scenarios.', bandedLinks(hourlyRates, hourlyRoute, r=>`${rateMoney(r)}/hour`, hourlyBandLabel)));
+  add('uk/monthly', hub('uk/monthly','Monthly Pay After Tax UK | SalaryDecoded','Convert gross monthly pay into annual salary, weekly pay and estimated UK take-home pay.','Monthly Pay After Tax UK','Monthly gross pay is useful for budgets, but annualising it makes the tax and National Insurance estimate clearer.', bandedLinks(monthlyGrosses, monthlyRoute, m=>`${money(m,'GBP')}/month`, m => m < 2500 ? '£1,000-£2,500 per month' : m < 5000 ? '£2,500-£5,000 per month' : '£5,000-£8,000 per month')));
+  add('uk/weekly', hub('uk/weekly','Weekly Pay After Tax UK | SalaryDecoded','Convert weekly gross pay into annual salary, monthly equivalent and estimated UK take-home pay.','Weekly Pay After Tax UK','Weekly pay pages help with shift, hourly and shorter pay-period searches without pretending every payslip is identical.', bandedLinks(weeklyGrosses, weeklyRoute, w=>`${money(w,'GBP')}/week`, w => w < 600 ? '£250-£600 per week' : w < 1200 ? '£600-£1,200 per week' : '£1,200-£2,000 per week')));
+  add('uk/calculators', hub('uk/calculators','UK Salary Calculators | SalaryDecoded','UK salary calculators for take-home pay, net-to-gross, pro-rata salary, student loans, pensions and day rates.','UK Salary Calculators','These tools share the same UK calculation assumptions so users can move from salary-after-tax into more specific pay decisions.', `<section class="section"><h2>UK calculator library</h2>${cards(tools.map(([r,t,d])=>[r,t,d]))}</section>`));
+  add('uk/guides', hub('uk/guides','UK Salary and Payroll Guides | SalaryDecoded','Guides to UK Income Tax, National Insurance, PAYE, tax codes, pension, student loans and pay-period calculations.','UK Salary and Payroll Guides','Use these guides to understand why a salary calculator result looks the way it does.', `<section class="section"><h2>UK pay knowledge hub</h2>${cards(guidePages.map(([r,t,d])=>[r,t,d]))}</section>`));
   add('uk/monthly-take-home-pay', hub('uk/monthly-take-home-pay','Monthly Take-Home Pay UK | SalaryDecoded','Understand monthly take-home pay from annual salary using UK tax and National Insurance assumptions.','Monthly Take-Home Pay UK','Monthly pay is often the budget number that matters most. This hub links annual salary examples to monthly take-home estimates.', `<section class="section"><h2>Monthly examples</h2>${table([['Salary','Estimated monthly take-home','Guide'],...ukSalaries.slice(4,12).map(s=>[money(s,'GBP'),money(ukCalc(s).monthly,'GBP'),a(`uk/${s}-salary`,'View guide')])])}</section>`));
   add('uk/weekly-take-home-pay', hub('uk/weekly-take-home-pay','Weekly Take-Home Pay UK | SalaryDecoded','Convert annual UK salary into estimated weekly take-home pay and payroll planning figures.','Weekly Take-Home Pay UK','Weekly estimates are useful when comparing shifts, hours and short-term budget commitments.', `<section class="section"><h2>Weekly examples</h2>${table([['Salary','Estimated weekly take-home','Guide'],...ukSalaries.slice(2,10).map(s=>[money(s,'GBP'),money(ukCalc(s).weekly,'GBP'),a(`uk/${s}-salary`,'View guide')])])}</section>`));
   add('uk/scotland', hub('uk/scotland','Scotland Salary After Tax | SalaryDecoded','Scottish salary after tax examples using Scottish Income Tax and UK-wide National Insurance assumptions.','Scotland Salary After Tax','Scottish salary pages are included because the income-tax calculation is genuinely different from the standard UK salary pages.', `<section class="section"><h2>Selected Scottish salaries</h2><div class="link-cloud">${scotlandSalaries.map(s=>a(`uk/scotland/${s}-salary`,`${money(s,'GBP')} Scotland`)).join('')}</div></section><section class="section"><h2>Compare with standard UK pages</h2><p>Use ${a('uk/salary-guides','UK salary guides')} for England, Wales and Northern Ireland assumptions, or read ${a('guides/uk-salary-bands-explained','UK salary bands explained')} for threshold context.</p></section>`));
   for (const s of ukSalaries) add(`uk/${s}-salary`, ukSalaryPage(s));
+  for (const r of hourlyRates) add(hourlyRoute(r), hourlyPage(r));
+  for (const m of monthlyGrosses) add(monthlyRoute(m), monthlyPage(m));
+  for (const w of weeklyGrosses) add(weeklyRoute(w), weeklyPage(w));
   for (const s of scotlandSalaries) add(`uk/scotland/${s}-salary`, scotlandSalaryPage(s));
   add('us', hub('us','US Salary and Take-Home Pay | SalaryDecoded','US salary calculators, national salary examples and selected state salary guides.','US Salary and Take-Home Pay','Estimate federal tax, FICA, monthly pay, weekly pay and selected state-tax differences.', `<section class="section"><h2>US calculator routes</h2>${cards([['us/salary-calculator','US salary calculator','Estimate federal tax and FICA.'],['us/salary-guides','US salary guides','Selected national salary examples.'],['us/state-salary-guides','State salary guides','Selected state examples where geography changes the answer.'],['guides/uk-vs-us-take-home-pay','UK vs US take-home pay','Understand why the two calculator systems differ.']])}</section>`));
   add('us/salary-calculator', hub('us/salary-calculator','US Salary Calculator | SalaryDecoded','Estimate US salary after federal tax and FICA, with selected state context.','US Salary Calculator','Use the calculator to estimate US take-home pay under transparent single-filer assumptions.', calcBox('salaryToHourly') + `<section class="section"><h2>Selected US salaries</h2><div class="link-cloud">${usSalaries.map(s=>a(`us/${s}-salary`,money(s,'USD'))).join('')}</div></section>`));
@@ -523,11 +717,12 @@ function generate() {
   const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map(r=>`  <url><loc>${url(r)}</loc></url>`).join('\n')}\n</urlset>\n`;
   write('sitemap.xml', sitemap);
   write('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
+  write('README.md', `# SalaryDecoded\n\nSalaryDecoded is a static salary, take-home-pay and pay-conversion site generated from scripts/build.js.\n\n## Build\n\n\`\`\`\nnode scripts/build.js\nnode scripts/test-calculations.js\nnode scripts/audit-site.js\nnode scripts/audit-similarity.js\n\`\`\`\n\n## Architecture\n\nThe generator owns the complete URL inventory, canonical URLs, sitemap, robots.txt, shared CSS, browser calculator helper and documentation. Do not edit generated HTML directly; update scripts/build.js and rebuild.\n\n## Updating tax rules\n\nUK, Scotland, US federal and selected state assumptions currently live in scripts/build.js. Review official thresholds before each tax-year refresh, update the calculation functions and run the calculation tests around boundaries before deployment.\n`);
   write('docs/salarydecoded-v1-url-manifest.csv', 'route,canonical,family\n' + pages.map(r=>`${r || '/'},${url(r)},${r.split('/')[0] || 'homepage'}`).join('\n') + '\n');
-  write('docs/salarydecoded-v1-architecture.md', `# SalaryDecoded V1 Architecture\n\nV1 publishes ${pages.length} indexable URLs in a shallow hierarchy: homepage, UK, US, tools, selected salary pages, selected state pages and trust pages.\n\nUK salary cohort: ${ukSalaries.map(s=>money(s,'GBP')).join(', ')}.\n\nUS salary cohort: ${usSalaries.map(s=>money(s,'USD')).join(', ')}.\n\nSelected states: California, New York, Texas and Florida.\n`);
-  write('docs/salarydecoded-calculation-methodology.md', `# Calculation Methodology\n\nCentral calculations live in the build script and browser calculator helper. UK V1 uses England/Wales/Northern Ireland Income Tax and Class 1 employee NI assumptions. US V1 uses single-filer federal assumptions, standard deduction, employee FICA and selected simplified state models.\n\nOfficial references used during build: GOV.UK Income Tax rates and allowances, GOV.UK National Insurance rates, IRS federal income tax brackets, SSA/IRS FICA guidance, California FTB schedules, New York State tax law, and Texas constitutional income-tax prohibition.\n`);
-  write('docs/salarydecoded-expansion-governance.md', `# Expansion Governance\n\nFuture expansion must use an approved URL manifest. Do not publish every salary, pay period, state or country combination automatically. Expand only when existing cohorts show discovery, crawl, indexing and search participation.\n`);
-  write('docs/salarydecoded-prelaunch-audit.md', `# Prelaunch Audit\n\nRun: node scripts/test-calculations.js and node scripts/audit-site.js after each build. Targets: zero broken internal links, zero orphans, sitemap/canonical parity, one H1, unique metadata and P95 depth <= 3.\n`);
+  write('docs/salarydecoded-v1-architecture.md', `# SalaryDecoded UK Platform Architecture\n\nThis build publishes ${pages.length} indexable URLs in a shallow hierarchy: homepage, UK, US, tools, salary pages, hourly/monthly/weekly pay clusters, comparison pages, guides, selected state pages and trust pages.\n\n## UK annual salary grid\n\n- £10,000-£100,000 at £500 intervals.\n- £101,000-£200,000 at £1,000 intervals.\n- £205,000-£500,000 at £5,000 intervals.\n\nAnnual salary pages generated: ${ukSalaries.length}.\n\n## UK clusters\n\n- Hourly pay pages: ${hourlyRates.length}.\n- Monthly gross-pay pages: ${monthlyGrosses.length}.\n- Weekly gross-pay pages: ${weeklyGrosses.length}.\n- Scotland salary pages: ${scotlandSalaries.length}.\n- Calculator routes: ${tools.length}.\n- Guide routes: ${guidePages.length}.\n\nUS salary, state and comparison routes are preserved.\n`);
+  write('docs/salarydecoded-calculation-methodology.md', `# Calculation Methodology\n\nCentral calculations live in scripts/build.js and are reused by generated salary pages, hourly/monthly/weekly clusters, comparison pages and calculator landing pages. The browser helper in assets/calculators.js mirrors the same public-facing assumptions for interactive estimates.\n\n## UK assumptions\n\nUK pages use England, Wales and Northern Ireland Income Tax assumptions, employee Class 1 National Insurance, personal allowance tapering above £100,000, pension scenarios and selected student-loan plan illustrations where relevant.\n\n## Scotland assumptions\n\nScotland pages use Scottish Income Tax bands with UK-wide employee National Insurance.\n\n## US assumptions\n\nUS V1 uses single-filer federal assumptions, standard deduction, employee FICA and selected simplified state models.\n\nAll outputs are educational estimates, not payslip, tax, legal or financial advice.\n`);
+  write('docs/salarydecoded-expansion-governance.md', `# Expansion Governance\n\nSalaryDecoded now uses a broad but controlled UK architecture. Future expansion should follow evidence from Search Console and avoid publishing weak permutations.\n\nDo not create fake local UK salary pages for cities where PAYE calculations do not differ. Scotland can justify separate pages because the Income Tax calculation is different.\n\nGood future candidates: tax-year comparison features, reliable ONS-supported occupation data, or deeper calculator UX. Poor candidates: thousands of arbitrary salary pairs or location doorway pages.\n`);
+  write('docs/salarydecoded-prelaunch-audit.md', `# Prelaunch Audit\n\nRun after each build:\n\n\`\`\`\nnode scripts/build.js\nnode scripts/test-calculations.js\nnode scripts/audit-site.js\nnode scripts/audit-similarity.js\n\`\`\`\n\nTargets: zero broken internal links, zero orphans, sitemap/canonical parity, one H1, unique metadata, valid JSON-LD and P95 depth <= 3.\n\nRepresentative pages to inspect: /, /uk/, /uk/salary-calculator/, /uk/20000-salary/, /uk/35000-salary/, /uk/50000-salary/, /uk/100000-salary/, /uk/125000-salary/, /uk/250000-salary/, /uk/hourly/20-per-hour/, /uk/monthly/3000-per-month/, /uk/weekly/800-per-week/, /tools/salary-comparison/, /tools/bonus-calculator/, /tools/net-to-gross-calculator/, /uk/scotland/50000-salary/ and /us/salary-calculator/.\n`);
   write('docs/salarydecoded-crawl-graph.csv', 'Run node scripts/audit-site.js to regenerate crawl metrics.\n');
   console.log(JSON.stringify({ pages: pages.length, root: ROOT }, null, 2));
 }

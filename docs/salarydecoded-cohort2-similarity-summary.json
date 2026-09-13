@@ -1,7 +1,7 @@
 {
-  "pagesChecked": 121,
+  "pagesChecked": 676,
   "highSimilarityThreshold": 0.86,
-  "highSimilarityPairs": 84,
+  "highSimilarityPairs": 645,
   "maxSimilarity": "1.000",
   "examples": [
     {
@@ -60,9 +60,9 @@
       "similarity": "0.978"
     },
     {
-      "file": "guides/salary-offer-comparison-checklist/index.html",
-      "nearest": "guides/uk-vs-us-take-home-pay/index.html",
-      "similarity": "0.943"
+      "file": "guides/additional-rate-tax-explained/index.html",
+      "nearest": "guides/personal-allowance-taper-over-100000/index.html",
+      "similarity": "0.941"
     }
   ],
   "advisory": true,
