@@ -21,7 +21,7 @@ function canonicalFor(route) { return `${SITE}/${route ? route.replace(/\/?$/, '
 function localForHref(href) {
   if (!href || href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:')) return null;
   if (/^https?:\/\//i.test(href)) {
-    if (!href.startsWith(SITE)) return null;
+    if (!href.startsWith(SITE + '/')) return null;
     href = href.slice(SITE.length);
   }
   if (!href.startsWith('/')) return null;
@@ -56,7 +56,7 @@ for (const f of files) {
   for (const block of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
     try { JSON.parse(block[1]); } catch(e) { issues.push([f,`malformed JSON-LD: ${e.message}`]); }
   }
-  for (const m of html.matchAll(/href=["']([^"']+)["']/gi)) {
+  for (const m of html.matchAll(/(?:href|src)=["']([^"']+)["']/gi)) {
     const local = localForHref(m[1]);
     if (!local) continue;
     if (local.endsWith('/index.html')) {

@@ -1,64 +1,71 @@
-function taxBand(amount, bands) {
-  let tax = 0;
-  for (const [from, to, rate] of bands) {
-    if (amount > from) tax += (Math.min(amount, to ?? amount) - from) * rate;
-  }
-  return Math.max(0, tax);
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const taxData = require('./tax-data');
+const { createPayEngine } = require('./pay-engine');
+const { planExpansion } = require('./expansion');
+const { renderSitemap } = require('./sitemap');
+const engine = createPayEngine(taxData);
+
+function close(actual, expected) {
+  assert.ok(Math.abs(actual - expected) < 0.011, `Expected ${expected}, got ${actual}`);
 }
-function ukCalc(salary, pensionPct = 0) {
-  const pension = salary * pensionPct / 100;
-  const taxableIncome = Math.max(0, salary - pension);
-  const allowance = taxableIncome <= 100000 ? 12570 : Math.max(0, 12570 - (taxableIncome - 100000) / 2);
-  const taxable = Math.max(0, taxableIncome - allowance);
-  const incomeTax = taxBand(taxable, [[0,37700,0.20],[37700,112570,0.40],[112570,null,0.45]]);
-  const ni = Math.max(0, Math.min(salary,50270)-12570)*0.08 + Math.max(0, salary-50270)*0.02;
-  const net = salary - incomeTax - ni - pension;
-  return { salary, pension, allowance, taxable, incomeTax, ni, net };
+
+close(engine.uk(0).effective, 0);
+close(engine.uk(12570).incomeTax, 0);
+close(engine.uk(12570).ni, 0);
+close(engine.uk(50270).incomeTax, 7540);
+close(engine.uk(50270).ni, 3016);
+close(engine.uk(110000).allowance, 7570);
+close(engine.uk(125140).incomeTax, 42516);
+close(engine.uk(125141).incomeTax - engine.uk(125140).incomeTax, 0.45);
+close(engine.uk(50000, { region: 'scotland' }).incomeTax, 8982.05);
+close(engine.uk(30000, { loan: 'plan2', postgraduate: true }).student, 595.35);
+close(engine.uk(30000, { year: '2025/26', loan: 'plan2' }).student, 137.70);
+close(engine.uk(60000, { pensionPct: 5, pensionMode: 'net-pay' }).ni, 3210.60);
+close(engine.uk(60000, { pensionPct: 5, pensionMode: 'sacrifice' }).ni, 3150.60);
+close(engine.uk(60000, { pensionPct: 5, pensionMode: 'sacrifice', loan: 'plan2' }).student, 2485.35);
+close(engine.annualise(12.71, 'hourly', 37.5), 24784.50);
+close(engine.annualise(8500, 'monthly'), 102000);
+close(engine.annualise(350, 'daily', 37.5, 52, 220), 77000);
+
+close(engine.us(16100).federal, 0);
+close(engine.us(66500).federal, 5800);
+close(engine.us(133000, { filing: 'joint' }).federal, 11600);
+close(engine.us(128450, { year: '2025', filing: 'joint' }).federal, 11157);
+close(engine.us(91600, { filing: 'head' }).federal, 7740);
+close(engine.us(200000).socialSecurity, 11439);
+close(engine.us(200000).additionalMedicare, 0);
+close(engine.us(300000, { filing: 'joint' }).additionalMedicare, 450);
+close(engine.us(150000, { filing: 'separate' }).additionalMedicare, 225);
+close(engine.us(100000, { state: 'texas' }).stateTax, 0);
+close(engine.us(150000, { year: '2025', state: 'california' }).statePayroll, 1800);
+close(engine.us(150000, { year: '2025', state: 'new-york' }).stateTax, 8433.06);
+assert.equal(engine.us(100000, { state: 'california' }).stateTax, null);
+assert.equal(engine.us(175000, { year: '2025', state: 'new-york' }).stateTax, null);
+assert.equal(Object.keys(taxData.states).length, 51);
+
+for (const fn of [engine.uk, x => engine.uk(x, { region: 'scotland', pensionPct: 8 }), engine.us]) {
+  const gross = engine.grossForNet(60000, fn);
+  close(fn(gross).net, 60000);
+  close(engine.grossForNet(0, fn), 0);
+  close(fn(gross).biweekly * 26, fn(gross).semimonthly * 24);
 }
-function scotlandCalc(salary, pensionPct = 0) {
-  const pension = salary * pensionPct / 100;
-  const taxableIncome = Math.max(0, salary - pension);
-  const allowance = taxableIncome <= 100000 ? 12570 : Math.max(0, 12570 - (taxableIncome - 100000) / 2);
-  const taxable = Math.max(0, taxableIncome - allowance);
-  const incomeTax = taxBand(taxable, [[0,2827,0.19],[2827,14921,0.20],[14921,31092,0.21],[31092,62430,0.42],[62430,112570,0.45],[112570,null,0.48]]);
-  const ni = Math.max(0, Math.min(salary,50270)-12570)*0.08 + Math.max(0, salary-50270)*0.02;
-  const net = salary - incomeTax - ni - pension;
-  return { salary, pension, allowance, taxable, incomeTax, ni, net };
-}
-function usCalc(salary) {
-  const taxable = Math.max(0, salary - 15000);
-  const federal = taxBand(taxable, [[0,11925,0.10],[11925,48475,0.12],[48475,103350,0.22],[103350,197300,0.24],[197300,250525,0.32],[250525,626350,0.35],[626350,null,0.37]]);
-  const fica = Math.min(salary,176100)*0.062 + salary*0.0145 + Math.max(0, salary-200000)*0.009;
-  return { salary, taxable, federal, fica, net: salary - federal - fica };
-}
-function assert(name, condition, detail) {
-  if (!condition) {
-    console.error(`FAIL ${name}: ${detail}`);
-    process.exitCode = 1;
-  } else {
-    console.log(`PASS ${name}`);
-  }
-}
-const uk12570 = ukCalc(12570);
-assert('UK personal allowance boundary', Math.round(uk12570.incomeTax) === 0 && Math.round(uk12570.ni) === 0, JSON.stringify(uk12570));
-const uk50270 = ukCalc(50270);
-assert('UK higher-rate threshold taxable span', Math.round(uk50270.incomeTax) === 7540, JSON.stringify(uk50270));
-const uk100k = ukCalc(100000);
-const uk125k = ukCalc(125000);
-assert('UK allowance taper starts after 100k', uk100k.allowance === 12570 && uk125k.allowance < 12570, `${uk100k.allowance}, ${uk125k.allowance}`);
-const uk99999 = ukCalc(99999);
-const uk100001 = ukCalc(100001);
-assert('UK taper boundary is monotonic', uk100001.net > uk99999.net && uk100001.allowance < uk99999.allowance, `${uk99999.net}, ${uk100001.net}`);
-const uk125140 = ukCalc(125140);
-const uk150k = ukCalc(150000);
-assert('UK allowance fully tapered by 125140', Math.round(uk125140.allowance) === 0 && uk150k.incomeTax > uk125140.incomeTax, `${uk125140.allowance}, ${uk150k.incomeTax}`);
-const ukWithPension = ukCalc(60000, 5);
-assert('UK pension lowers immediate take-home and records contribution', ukWithPension.pension === 3000 && ukWithPension.net < ukCalc(60000).net, JSON.stringify(ukWithPension));
-const sc50 = scotlandCalc(50000);
-const uk50 = ukCalc(50000);
-assert('Scotland calculation differs from standard UK at 50k', Math.round(sc50.incomeTax) !== Math.round(uk50.incomeTax), `${sc50.incomeTax}, ${uk50.incomeTax}`);
-const us15k = usCalc(15000);
-assert('US standard deduction boundary', Math.round(us15k.federal) === 0, JSON.stringify(us15k));
-const us200k = usCalc(200000);
-assert('US Social Security wage cap applied', Math.round(us200k.fica) === Math.round(176100*0.062 + 200000*0.0145), JSON.stringify(us200k));
-if (!process.exitCode) console.log('Calculation tests passed.');
+assert.throws(() => engine.uk(-1), RangeError);
+assert.throws(() => engine.uk(40000, { year: '2030' }), RangeError);
+assert.throws(() => engine.annualise(100, 'hourly', 0), RangeError);
+assert.throws(() => engine.us(50000, { state: 'missing' }), RangeError);
+
+const plan = planExpansion({ ukAnnual: [], ukHourly: [], ukMonthly: [], ukWeekly: [], usAnnual: [] });
+assert.ok(plan.totals.candidates >= 25000 && plan.totals.candidates <= 50000);
+assert.ok(plan.totals.interactiveOnly > plan.totals.eligible);
+assert.equal(plan.routes.size, plan.totals.eligible);
+assert.throws(() => renderSitemap(['example', 'example'], route => 'https://salarydecoded.com/' + route));
+
+const context = vm.createContext({});
+const bundle = path.join(__dirname, '..', 'assets', 'pay-engine.js');
+vm.runInContext(fs.readFileSync(bundle, 'utf8'), context);
+close(context.SalaryDecodedPay.uk(125140).incomeTax, engine.uk(125140).incomeTax);
+close(context.SalaryDecodedPay.us(150000).net, engine.us(150000).net);
+console.log('Calculation, candidate eligibility, sitemap, and browser engine parity checks passed.');

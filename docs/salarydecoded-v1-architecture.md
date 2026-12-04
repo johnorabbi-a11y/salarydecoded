@@ -1,6 +1,6 @@
 # SalaryDecoded UK Platform Architecture
 
-This build publishes 676 indexable URLs in a shallow hierarchy: homepage, UK, US, tools, salary pages, hourly/monthly/weekly pay clusters, comparison pages, guides, selected state pages and trust pages.
+This build publishes 700 indexable URLs in a shallow hierarchy: homepage, UK, US, tools, salary pages, hourly/monthly/weekly pay clusters, comparison pages, guides, selected state pages and trust pages.
 
 ## UK annual salary grid
 
@@ -8,13 +8,13 @@ This build publishes 676 indexable URLs in a shallow hierarchy: homepage, UK, US
 - £101,000-£200,000 at £1,000 intervals.
 - £205,000-£500,000 at £5,000 intervals.
 
-Annual salary pages generated: 341.
+Annual salary pages generated: 347.
 
 ## UK clusters
 
-- Hourly pay pages: 131.
-- Monthly gross-pay pages: 29.
-- Weekly gross-pay pages: 36.
+- Hourly pay pages: 134.
+- Monthly gross-pay pages: 33.
+- Weekly gross-pay pages: 40.
 - Scotland salary pages: 15.
 - Calculator routes: 21.
 - Guide routes: 43.

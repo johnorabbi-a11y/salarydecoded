@@ -25,21 +25,31 @@
       <a href="/uk/">UK</a> <a href="/us/">US</a> <a href="/tools/salary-to-hourly/">Tools</a> <a href="/methodology/">Methodology</a>
     </nav>
   </header>
-  <main><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span>/</span><a href="/tools/salary-to-hourly/">Tools</a><span>/</span><span>Contractor Day Rate Calculator</span></nav><section class="hero"><div class="hero-copy"><p class="eyebrow">Understand what your salary is really worth</p><h1>Contractor Day Rate Calculator</h1><p class="lead">Convert a day rate into annualised gross income and estimated take-home pay.</p></div></section><section class="calculator app-surface calculator--dayRate" data-calculator="dayRate">
-    <div class="tool-heading"><p class="eyebrow">Interactive estimate</p><h2>Convert day rate into annual salary</h2><p>Annualise a contractor day rate using working-day assumptions, then estimate PAYE-style take-home pay.</p></div>
-    <div class="form-grid">
-      <label>Day rate <input data-input="amount" type="number" value="60000" min="0" step="100"></label>
-      <label>Working days per year <input data-input="compare" type="number" value="75000" min="0" step="100"></label>
-      <label>Region <select data-input="region"><option value="uk">UK</option><option value="us">US</option></select></label>
-      <label>Pension / retirement % <input data-input="pension" type="number" value="5" min="0" max="30" step="1"></label>
-    </div>
-    <button type="button" data-action="calculate">Decode result</button>
-    <div class="result" data-output>Enter values and calculate. The static examples below explain the method even without JavaScript.</div>
+  <main><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span>/</span><a href="/tools/salary-to-hourly/">Tools</a><span>/</span><span>Contractor Day Rate Calculator</span></nav><section class="hero"><div class="hero-copy"><p class="eyebrow">Understand what your salary is really worth</p><h1>Contractor Day Rate Calculator</h1><p class="lead">Convert a day rate into annualised gross income and estimated take-home pay.</p></div></section><section class="calculator app-surface">
+    <h2>Annualise a UK day rate</h2>
+    <form data-day-rate>
+      <div class="form-grid">
+        <label>Daily amount (&pound;) <input type="number" name="rate" value="350" min="0" max="100000" step="0.01" required></label>
+        <label>Paid or billable days <input type="number" name="days" value="220" min="1" max="366" step="1" required></label>
+        <label>Type of daily amount <select name="employment">
+          <option value="paye">PAYE employee gross pay</option>
+          <option value="contractor">Contractor invoiced revenue</option>
+          <option value="self-employed">Self-employed turnover</option>
+          <option value="umbrella">Umbrella assignment rate</option>
+        </select></label>
+        <label hidden><span>Annual costs</span> (&pound;) <input type="number" name="costs" value="0" min="0" max="36600000" step="0.01" disabled required></label>
+      </div>
+      <button type="submit">Calculate</button>
+      <div class="result" role="status" data-pay-output>Enter your figures to see a breakdown.</div>
+    </form>
+    <p>Contractor revenue and self-employment profit are before tax. For umbrella work, use the annual assignment costs shown in your reconciliation statement, accounting for holiday pay actually received during the year. PAYE estimates use 2026/27 standard employment assumptions for England, Wales and Northern Ireland, before pension and student loans.</p>
+    <p><a href="https://www.gov.uk/guidance/work-out-pay-from-an-umbrella-company">HMRC umbrella pay calculator</a> &middot; <a href="https://www.gov.uk/guidance/help-with-self-employment-on-your-self-assessment-tax-return">HMRC self-employment guidance</a></p>
   </section><section class="section"><h2>How to read the result</h2><p>The calculator is designed for fast scenario work. It gives an estimate based on documented assumptions, then points you to salary pages where the same logic is shown in more detail.</p><div class="table-wrap"><table><tr><th>Use case</th><th>Best next page</th></tr><tr><td data-label="Use case">UK salary after tax</td><td data-label="Best next page"><a href="/uk/salary-calculator/">UK salary calculator</a></td></tr><tr><td data-label="Use case">US salary after tax</td><td data-label="Best next page"><a href="/us/salary-calculator/">US salary calculator</a></td></tr><tr><td data-label="Use case">Compare offers</td><td data-label="Best next page"><a href="/tools/salary-comparison/">Salary comparison</a></td></tr></table></div></section><section class="section"><h2>Example</h2><p>A &pound;60,000 salary is not the same as &pound;29 per hour after tax. Convert gross first, then check take-home pay separately.</p></section><section class="section faq"><h2>FAQ</h2><details><summary>Does this replace payroll software?</summary><p>No. It is an educational estimate for planning and comparison.</p></details><details><summary>Are UK and US assumptions different?</summary><p>Yes. UK examples use Income Tax and National Insurance, while US examples use federal tax and FICA.</p></details><details><summary>Where are the assumptions explained?</summary><p>See the <a href="/methodology/">methodology</a> and <a href="/tax-assumptions/">tax assumptions</a> pages.</p></details></section><script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Does this replace payroll software?","acceptedAnswer":{"@type":"Answer","text":"No. It is an educational estimate for planning and comparison."}},{"@type":"Question","name":"Are UK and US assumptions different?","acceptedAnswer":{"@type":"Answer","text":"Yes. UK examples use Income Tax and National Insurance, while US examples use federal tax and FICA."}},{"@type":"Question","name":"Where are the assumptions explained?","acceptedAnswer":{"@type":"Answer","text":"See the methodology and tax assumptions pages."}}]}</script></main>
   <footer class="site-footer">
     <p>SalaryDecoded provides educational salary estimates, not payroll, tax, legal or financial advice.</p>
     <nav><a href="/about/">About</a> <a href="/tax-assumptions/">Tax assumptions</a> <a href="/editorial-standards/">Editorial standards</a> <a href="/privacy/">Privacy</a> <a href="/disclaimer/">Disclaimer</a> <a href="/accessibility/">Accessibility</a></nav>
   </footer>
-  <script src="/assets/calculators.js"></script>
+  <script defer src="/assets/pay-engine.js"></script>
+  <script defer src="/assets/calculators.js"></script>
 </body>
 </html>

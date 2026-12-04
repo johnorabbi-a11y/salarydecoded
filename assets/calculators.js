@@ -1,1 +1,167 @@
-(()=>{function gbp(n){return '£'+Math.round(n).toLocaleString('en-GB')}function usd(n){return '$'+Math.round(n).toLocaleString('en-US')}function taxBand(a,b){let t=0;for(let x of b)if(a>x[0])t+=(Math.min(a,x[1]??a)-x[0])*x[2];return Math.max(0,t)}function uk(s,p=0,plan='none'){let pen=s*p/100,t=Math.max(0,s-pen),pa=t<=100000?12570:Math.max(0,12570-(t-100000)/2),taxable=Math.max(0,t-pa),it=taxBand(taxable,[[0,37700,.2],[37700,112570,.4],[112570,null,.45]]),ni=Math.max(0,Math.min(s,50270)-12570)*.08+Math.max(0,s-50270)*.02,ths={plan1:26065,plan2:28470,plan4:32745,plan5:25000,postgraduate:21000},st=plan==='none'?0:Math.max(0,s-ths[plan])*(plan==='postgraduate'?.06:.09),net=s-pen-it-ni-st;return{gross:s,net,monthly:net/12,weekly:net/52,tax:it,ni,pen,student:st}}function us(s){let taxable=Math.max(0,s-15000),fed=taxBand(taxable,[[0,11925,.1],[11925,48475,.12],[48475,103350,.22],[103350,197300,.24],[197300,250525,.32],[250525,626350,.35],[626350,null,.37]]),fica=Math.min(s,176100)*.062+s*.0145+Math.max(0,s-200000)*.009,net=s-fed-fica;return{gross:s,net,monthly:net/12,weekly:net/52,tax:fed,ni:fica}}function grossForNet(target){let lo=0,hi=900000;for(let i=0;i<36;i++){let mid=(lo+hi)/2;if(uk(mid).net<target)lo=mid;else hi=mid}return hi}document.querySelectorAll('[data-calculator]').forEach(box=>{let btn=box.querySelector('[data-action]'),out=box.querySelector('[data-output]');btn&&btn.addEventListener('click',()=>{let kind=box.dataset.calculator,amount=+box.querySelector('[data-input=amount]').value||0,cmp=+box.querySelector('[data-input=compare]').value||0,region=box.querySelector('[data-input=region]').value,p=+box.querySelector('[data-input=pension]').value||0,hours=region==='uk'?1950:2080,hoursText=region==='uk'?'37.5 hours a week / 1,950 hours a year':'40 hours a week / 2,080 hours a year',fmt=region==='uk'?gbp:usd,calc=region==='uk'?uk(amount,p):us(amount),calc2=region==='uk'?uk(cmp,p):us(cmp);if(kind==='salaryToHourly')out.innerHTML='<strong>Base salary:</strong> '+fmt(amount)+' gross is about '+fmt(amount/hours)+' per hour before tax, based on '+hoursText+'.<br><strong>Estimated monthly take-home:</strong> '+fmt(calc.monthly)+'.<br><strong>Comparison salary:</strong> '+fmt(cmp)+' gross is about '+fmt(cmp/hours)+' per hour before tax and '+fmt(calc2.monthly)+' estimated monthly take-home.<br><strong>Difference:</strong> '+fmt(calc2.net-calc.net)+' per year, or '+fmt((calc2.net-calc.net)/12)+' per month after estimated deductions.';else if(kind==='hourlyToSalary'){let sal=amount*hours,c=region==='uk'?uk(sal,p):us(sal);out.innerHTML='<strong>Hourly rate:</strong> '+fmt(amount)+' per hour is about '+fmt(sal)+' gross per year, based on '+hoursText+'.<br><strong>Estimated annual take-home:</strong> '+fmt(c.net)+'.<br><strong>Estimated monthly take-home:</strong> '+fmt(c.monthly)+'.'}else if(kind==='compare'||kind==='payRise')out.innerHTML='<strong>Starting salary:</strong> '+fmt(amount)+' gives about '+fmt(calc.monthly)+' estimated monthly take-home.<br><strong>Comparison salary:</strong> '+fmt(cmp)+' gives about '+fmt(calc2.monthly)+' estimated monthly take-home.<br><strong>Difference:</strong> '+fmt(calc2.net-calc.net)+' per year, or '+fmt((calc2.net-calc.net)/12)+' per month.';else if(kind==='bonus')out.innerHTML='<strong>Base salary:</strong> '+fmt(amount)+'.<br><strong>Salary plus bonus:</strong> '+fmt(amount+cmp)+'.<br><strong>Estimated retained bonus:</strong> '+fmt((region==='uk'?uk(amount+cmp,p):us(amount+cmp)).net-calc.net)+' after comparing salary alone with salary plus bonus.';else if(kind==='netToGross'){let g=grossForNet(amount),c=uk(g,p);out.innerHTML='<strong>Target take-home:</strong> '+gbp(amount)+'.<br><strong>Estimated gross required:</strong> '+gbp(g)+'.<br><strong>Estimated monthly take-home:</strong> '+gbp(c.monthly)+'.'}else if(kind==='proRata'){let pro=amount*(cmp||30)/37.5,c=uk(pro,p);out.innerHTML='<strong>Pro-rata salary:</strong> '+gbp(pro)+' based on '+(cmp||30)+' hours versus 37.5 full-time hours.<br><strong>Estimated monthly take-home:</strong> '+gbp(c.monthly)+'.'}else if(kind==='pension'||kind==='salarySacrifice'){let no=uk(amount,0),withP=uk(amount,p);out.innerHTML='<strong>No pension scenario:</strong> '+gbp(no.monthly)+' monthly take-home.<br><strong>'+p+'% pension/sacrifice scenario:</strong> '+gbp(withP.monthly)+' monthly take-home with '+gbp(withP.pen)+' annual gross contribution modelled.';}else if(kind==='studentLoan'){let p2=uk(amount,p,'plan2'),pg=uk(amount,p,'postgraduate');out.innerHTML='<strong>Plan 2 estimate:</strong> '+gbp(p2.student)+' annual student-loan deduction and '+gbp(p2.monthly)+' monthly take-home.<br><strong>Postgraduate estimate:</strong> '+gbp(pg.student)+' annual deduction and '+gbp(pg.monthly)+' monthly take-home.';}else if(kind==='taxCode'){let standard=uk(amount,p),br=amount*.2,ot=taxBand(amount,[[0,37700,.2],[37700,112570,.4],[112570,null,.45]]);out.innerHTML='<strong>Standard allowance model:</strong> '+gbp(standard.tax)+' Income Tax.<br><strong>BR-style flat 20% illustration:</strong> '+gbp(br)+'.<br><strong>0T-style no allowance illustration:</strong> '+gbp(ot)+'.'}else if(kind==='dayRate'){let days=cmp||220,gross=amount*days,c=uk(gross,p);out.innerHTML='<strong>Annualised gross:</strong> '+gbp(gross)+' based on '+days+' working days.<br><strong>PAYE-style annual take-home estimate:</strong> '+gbp(c.net)+'.<br><strong>Monthly equivalent:</strong> '+gbp(c.monthly)+'.'}else if(kind==='salaryVsDayRate'){let days=220,contract=amount*days,sal=uk(cmp,p),day=uk(contract,p);out.innerHTML='<strong>Day-rate annualised gross:</strong> '+gbp(contract)+' based on 220 days.<br><strong>Permanent salary net:</strong> '+gbp(sal.net)+'.<br><strong>Day-rate PAYE-style net:</strong> '+gbp(day.net)+'.'};});});})();
+(() => {
+  const engine = globalThis.SalaryDecodedPay;
+  const pounds = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 2 });
+  const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
+  const row = (label, value) => `<strong>${label}:</strong> ${value}`;
+
+  for (const box of document.querySelectorAll('[data-calculator]')) {
+    const output = box.querySelector('[data-output]');
+    const kind = box.dataset.calculator;
+    const field = name => box.querySelector(`[data-input="${name}"]`);
+    box.querySelector('[data-action]').addEventListener('click', () => {
+      if ([...box.querySelectorAll('input')].some(input => !input.reportValidity())) return;
+      const amount = Number(field('amount').value);
+      const comparison = Number(field('compare').value);
+      const pensionPct = Number(field('pension').value);
+      const us = field('region').value === 'us';
+      const fmt = value => (us ? dollars : pounds).format(value);
+      const calculate = gross => us ? engine.us(gross) : engine.uk(gross, { pensionPct });
+      const base = calculate(amount);
+      let rows;
+      if (kind === 'salaryToHourly') {
+        rows = [row('Gross per hour', fmt(base.hourly)), row('Monthly net', fmt(base.monthly)), row('Weekly net', fmt(base.weekly)),
+          row('Every two weeks', fmt(base.biweekly)), row('Twice per month', fmt(base.semimonthly)),
+          row('Comparison annual net', fmt(calculate(comparison).net))];
+      } else if (kind === 'hourlyToSalary') {
+        const result = calculate(engine.annualise(amount, 'hourly', us ? 40 : 37.5));
+        rows = [row('Annual gross', fmt(result.gross)), row('Annual take-home estimate', fmt(result.net)), row('Monthly take-home estimate', fmt(result.monthly))];
+      } else if (kind === 'compare' || kind === 'payRise') {
+        const result = calculate(comparison);
+        rows = [row('Starting monthly net', fmt(base.monthly)), row('Comparison monthly net', fmt(result.monthly)), row('Annual net difference', fmt(result.net - base.net))];
+      } else if (kind === 'bonus') {
+        const result = calculate(amount + comparison);
+        rows = [row('Gross with bonus', fmt(result.gross)), row('Estimated retained bonus', fmt(result.net - base.net))];
+      } else if (kind === 'proRata') {
+        const result = engine.uk(amount * comparison / 37.5, { pensionPct });
+        rows = [row('Gross pay at ' + comparison + ' weekly hours', fmt(result.gross)), row('Monthly take-home estimate', fmt(result.monthly))];
+      } else if (kind === 'pension' || kind === 'salarySacrifice') {
+        const model = engine.uk(amount, { pensionPct, pensionMode: kind === 'salarySacrifice' ? 'sacrifice' : 'net-pay' });
+        rows = [row('Monthly net without pension', fmt(engine.uk(amount).monthly)), row('Monthly net with pension', fmt(model.monthly)),
+          row('Annual employee NI', fmt(model.ni)), row('Annual pension', fmt(model.pension))];
+      } else if (kind === 'studentLoan') {
+        rows = [['plan1', 'Plan 1'], ['plan2', 'Plan 2'], ['plan4', 'Plan 4'], ['plan5', 'Plan 5'], ['postgraduate', 'Postgraduate']]
+          .map(([loan, label]) => row(label + ' annual deduction', fmt(engine.uk(amount, { pensionPct, loan }).student)));
+      } else if (kind === 'taxCode') {
+        const taxablePay = amount * (1 - pensionPct / 100);
+        rows = [row('Standard allowance estimate', fmt(base.incomeTax)), row('BR-style estimate', fmt(taxablePay * 0.2)),
+          row('0T-style estimate', fmt(engine.bandTax(taxablePay, [[37700, 0.20], [125140, 0.40], [null, 0.45]])))];
+      }
+      output.innerHTML = rows.join('<br>');
+    });
+  }
+
+  for (const form of document.querySelectorAll('[data-day-rate]')) {
+    const mode = form.elements.namedItem('employment');
+    const costs = form.elements.namedItem('costs');
+    const output = form.querySelector('[data-pay-output]');
+    function syncCosts() {
+      costs.disabled = !['self-employed', 'umbrella'].includes(mode.value);
+      costs.closest('label').hidden = costs.disabled;
+      costs.closest('label').querySelector('span').textContent = mode.value === 'umbrella'
+        ? 'Annual assignment costs from your statement' : 'Annual allowable expenses';
+    }
+    mode.addEventListener('change', syncCosts);
+    syncCosts();
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const values = Object.fromEntries(new FormData(form));
+      const gross = engine.annualise(Number(values.rate), 'daily', 37.5, 52, Number(values.days));
+      const deductions = Number(values.costs ?? 0);
+      if (mode.value === 'umbrella' && deductions > gross) {
+        output.textContent = 'Assignment costs cannot exceed the total assignment income.';
+        return;
+      }
+      const fmt = value => pounds.format(value);
+      const rows = [];
+      if (mode.value === 'contractor') {
+        rows.push(row('Annual invoiced revenue before expenses and tax', fmt(gross)));
+      } else if (mode.value === 'self-employed') {
+        rows.push(row('Annual turnover', fmt(gross)), row('Estimated profit or loss before tax', fmt(gross - deductions)));
+      } else {
+        const result = engine.uk(gross - deductions);
+        if (mode.value === 'umbrella') rows.push(row('Annual umbrella assignment income', fmt(gross)));
+        rows.push(row('Annual employee gross pay', fmt(result.gross)), row('Estimated annual employee take-home', fmt(result.net)));
+        if (values.permanent) rows.push(row('Estimated take-home from permanent salary', fmt(engine.uk(Number(values.permanent)).net)));
+      }
+      output.innerHTML = rows.join('<br>');
+    });
+  }
+})();
+
+(() => {
+  const engine = globalThis.SalaryDecodedPay;
+  const periodCounts = { annual: 1, monthly: 12, weekly: 52, biweekly: 26, semimonthly: 24 };
+
+  for (const form of document.querySelectorAll('[data-pay-scenario]')) {
+    const output = form.querySelector('[data-pay-output]');
+    const period = form.elements.namedItem('period');
+    const year = form.elements.namedItem('year');
+    const loan = form.elements.namedItem('loan');
+
+    function showSchedule() {
+      for (const label of form.querySelectorAll('[data-period-field]')) {
+        label.hidden = label.dataset.periodField !== period.value;
+        label.querySelector('input').disabled = label.hidden;
+      }
+    }
+
+    period.addEventListener('change', showSchedule);
+    showSchedule();
+    if (loan) {
+      year.addEventListener('change', () => {
+        const historical = year.value === '2025/26';
+        if (historical && loan.value === 'plan5') loan.value = 'none';
+        loan.querySelector('[value="plan5"]').disabled = historical;
+      });
+    }
+
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const values = Object.fromEntries(new FormData(form));
+      const uk = form.dataset.payScenario === 'uk';
+      const money = new Intl.NumberFormat(uk ? 'en-GB' : 'en-US', { style: 'currency', currency: uk ? 'GBP' : 'USD' });
+      const calculate = uk ? gross => engine.uk(gross, {
+        region: values.region, year: values.year, pensionPct: Number(values.pension), pensionMode: values.pensionMode,
+        loan: values.loan, postgraduate: values.postgraduate === 'yes'
+      }) : gross => engine.us(gross, {
+        year: values.year, filing: values.filing, state: ['texas', 'florida'].includes(values.state) ? values.state : null
+      });
+
+      try {
+        const annual = engine.annualise(Number(values.amount), values.period, Number(values.hours || (uk ? 37.5 : 40)),
+          Number(values.weeks || 52), Number(values.days || 220));
+        const gross = form.dataset.mode === 'net' ? engine.grossForNet(annual, calculate) : annual;
+        const calc = calculate(gross);
+        const rows = [
+          ['Annual gross', calc.gross],
+          [uk ? 'Income Tax' : 'Federal income tax', uk ? calc.incomeTax : calc.federal],
+          ...(uk ? [['Employee National Insurance', calc.ni], ['Pension', calc.pension], ['Student loans', calc.student]]
+            : [['Social Security', calc.socialSecurity], ['Medicare including any additional tax', calc.medicare]]),
+          ['Annual take-home estimate', calc.net],
+          ...Object.entries({ monthly: 'Monthly', weekly: 'Weekly', biweekly: 'Every two weeks', semimonthly: 'Twice a month' })
+            .map(([key, label]) => [label, calc.net / periodCounts[key]])
+        ];
+        if (!uk && values.state) {
+          rows.splice(4, 0, ['State income tax', calc.stateTax === null ? 'Excluded from this estimate' : money.format(calc.stateTax)]);
+        }
+        if (values.period === 'hourly') {
+          rows.push(['Take-home per paid hour', calc.net / (Number(values.hours) * Number(values.weeks))]);
+        }
+        if (values.period === 'daily') rows.push(['Take-home per paid day', calc.net / Number(values.days)]);
+
+        const list = document.createElement('dl');
+        list.className = 'scenario-results';
+        for (const [label, value] of rows) {
+          const term = document.createElement('dt');
+          const detail = document.createElement('dd');
+          term.textContent = label;
+          detail.textContent = typeof value === 'number' ? money.format(value) : value;
+          list.append(term, detail);
+        }
+        output.replaceChildren(list);
+      } catch (error) {
+        output.textContent = error instanceof RangeError ? error.message : 'Unable to calculate this estimate.';
+      }
+    });
+  }
+})();

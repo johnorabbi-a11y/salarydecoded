@@ -25,21 +25,43 @@
       <a href="/uk/">UK</a> <a href="/us/">US</a> <a href="/tools/salary-to-hourly/">Tools</a> <a href="/methodology/">Methodology</a>
     </nav>
   </header>
-  <main><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span>/</span><span>UK Salary Calculator</span></nav><section class="hero"><div class="hero-copy"><p class="eyebrow">Understand what your salary is really worth</p><h1>UK Salary Calculator</h1><p class="lead">Use the calculator for a fast UK take-home-pay estimate, then compare against salary guide pages.</p></div></section><section class="calculator app-surface calculator--salaryToHourly" data-calculator="salaryToHourly">
-    <div class="tool-heading"><p class="eyebrow">Interactive estimate</p><h2>Convert salary into usable pay figures</h2><p>Turn an annual salary into hourly, monthly and weekly equivalents for quick pay planning.</p></div>
-    <div class="form-grid">
-      <label>Salary / starting amount <input data-input="amount" type="number" value="60000" min="0" step="100"></label>
-      <label>Comparison amount <input data-input="compare" type="number" value="75000" min="0" step="100"></label>
-      <label>Region <select data-input="region"><option value="uk">UK</option><option value="us">US</option></select></label>
-      <label>Pension / retirement % <input data-input="pension" type="number" value="5" min="0" max="30" step="1"></label>
-    </div>
-    <button type="button" data-action="calculate">Decode result</button>
-    <div class="result" data-output>Enter values and calculate. The static examples below explain the method even without JavaScript.</div>
+  <main><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span>/</span><span>UK Salary Calculator</span></nav><section class="hero"><div class="hero-copy"><p class="eyebrow">Understand what your salary is really worth</p><h1>UK Salary Calculator</h1><p class="lead">Use the calculator for a fast UK take-home-pay estimate, then compare against salary guide pages.</p></div></section><section class="calculator app-surface">
+    <h2>Estimate your take-home pay</h2>
+    <form data-pay-scenario="uk" data-mode="gross">
+      <div class="form-grid">
+        <label>Gross pay (&pound;)
+          <input type="number" name="amount" min="0" max="10000000" step="0.01" value="60000" required>
+        </label>
+        <label>Pay period <select name="period"><option value="annual" selected>Annual</option><option value="monthly">Monthly</option><option value="weekly">Weekly</option><option value="biweekly">Every two weeks</option><option value="semimonthly">Twice a month</option><option value="hourly">Hourly</option><option value="daily">Daily</option></select></label>
+        <label>Income Tax region <select name="region"><option value="uk" selected>England, Wales and Northern Ireland</option><option value="scotland">Scotland</option></select></label>
+        <label>Tax year <select name="year"><option value="2026/27" selected>2026/27</option><option value="2025/26">2025/26</option></select></label>
+        <label data-period-field="hourly" hidden>Hours per week
+          <input type="number" name="hours" min="0.25" max="168" step="0.25" value="37.5" required disabled>
+        </label>
+        <label data-period-field="hourly" hidden>Paid weeks per year
+          <input type="number" name="weeks" min="1" max="52" step="1" value="52" required disabled>
+        </label>
+        <label data-period-field="daily" hidden>Paid days per year
+          <input type="number" name="days" min="1" max="366" step="1" value="220" required disabled>
+        </label>
+        <label>Pension (% of gross)
+          <input type="number" name="pension" min="0" max="30" step="0.1" value="0" required>
+        </label>
+        <label>Pension arrangement <select name="pensionMode"><option value="net-pay" selected>Net pay arrangement</option><option value="sacrifice">Salary sacrifice</option></select></label>
+        <label>Student loan <select name="loan"><option value="none" selected>None</option><option value="plan1">Plan 1</option><option value="plan2">Plan 2</option><option value="plan4">Plan 4</option><option value="plan5">Plan 5</option></select></label>
+        <label>Postgraduate loan <select name="postgraduate"><option value="no" selected>No</option><option value="yes">Yes</option></select></label>
+      </div>
+      <button type="submit">Calculate</button>
+      <div class="result" role="status" aria-live="polite" data-pay-output>Enter your figures to see a breakdown.</div>
+    </form>
+    <p>Assumes regular employment pay, one job and standard allowances. Daily inputs are employee gross wages. Relief at source, benefits, other income and individual tax codes are outside the model.</p>
+    <noscript><p>Interactive estimates need JavaScript. The worked examples are available below.</p></noscript>
   </section><section class="section"><h2>Popular salary guides</h2><div class="link-cloud"><a href="/uk/20000-salary/">&pound;20,000</a><a href="/uk/25000-salary/">&pound;25,000</a><a href="/uk/30000-salary/">&pound;30,000</a><a href="/uk/35000-salary/">&pound;35,000</a><a href="/uk/40000-salary/">&pound;40,000</a><a href="/uk/45000-salary/">&pound;45,000</a><a href="/uk/50000-salary/">&pound;50,000</a><a href="/uk/60000-salary/">&pound;60,000</a><a href="/uk/70000-salary/">&pound;70,000</a><a href="/uk/75000-salary/">&pound;75,000</a><a href="/uk/90000-salary/">&pound;90,000</a><a href="/uk/100000-salary/">&pound;100,000</a><a href="/uk/125000-salary/">&pound;125,000</a><a href="/uk/150000-salary/">&pound;150,000</a><a href="/uk/200000-salary/">&pound;200,000</a><a href="/uk/250000-salary/">&pound;250,000</a><a href="/uk/500000-salary/">&pound;500,000</a> <a href="/uk/salaries/">Browse all UK salary pages</a> <a href="/uk/scotland/">Scotland salary pages</a></div></section><section class="section next"><h2>Useful next routes</h2><div class="card-grid"><article class="card"><h3><a href="/methodology/">Methodology</a></h3><p>See how estimates are calculated.</p></article><article class="card"><h3><a href="/tax-assumptions/">Tax assumptions</a></h3><p>Check rates, thresholds and simplifications.</p></article><article class="card"><h3><a href="/tools/salary-comparison/">Compare salaries</a></h3><p>Compare two salary amounts side by side.</p></article></div></section></main>
   <footer class="site-footer">
     <p>SalaryDecoded provides educational salary estimates, not payroll, tax, legal or financial advice.</p>
     <nav><a href="/about/">About</a> <a href="/tax-assumptions/">Tax assumptions</a> <a href="/editorial-standards/">Editorial standards</a> <a href="/privacy/">Privacy</a> <a href="/disclaimer/">Disclaimer</a> <a href="/accessibility/">Accessibility</a></nav>
   </footer>
-  <script src="/assets/calculators.js"></script>
+  <script defer src="/assets/pay-engine.js"></script>
+  <script defer src="/assets/calculators.js"></script>
 </body>
 </html>
