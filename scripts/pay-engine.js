@@ -25,7 +25,7 @@ function createPayEngine(data) {
 
   function uk(gross, options = {}) {
     nonNegative(gross, 'Gross pay');
-    const { year = '2026/27', region = 'uk', pensionPct = 0, pensionMode = 'net-pay', loan = 'none', postgraduate = false } = options;
+    const { year = '2026/27', region = 'uk', pensionPct = 0, pensionMode = 'net-pay', loan = 'none', postgraduate = false, noAllowance = false } = options;
     const rules = data.uk[year];
     if (!rules || !Object.hasOwn(rules.bands, region)) throw new RangeError('Unsupported UK tax year or region.');
     if (!['net-pay', 'sacrifice'].includes(pensionMode) || nonNegative(pensionPct, 'Pension') > 100) {
@@ -36,7 +36,7 @@ function createPayEngine(data) {
     const pension = gross * pensionPct / 100;
     const taxableIncome = gross - pension;
     const payrollEarnings = pensionMode === 'sacrifice' ? taxableIncome : gross;
-    const allowance = Math.max(0, rules.allowance - Math.max(0, taxableIncome - rules.taperStart) / 2);
+    const allowance = noAllowance ? 0 : Math.max(0, rules.allowance - Math.max(0, taxableIncome - rules.taperStart) / 2);
     const taxable = Math.max(0, taxableIncome - allowance);
     const incomeTax = bandTax(taxable, rules.bands[region]);
     const ni = bandTax(payrollEarnings, rules.ni);
@@ -100,18 +100,22 @@ function createPayEngine(data) {
     nonNegative(target, 'Target take-home pay');
     if (target === 0) return 0;
     let low = 0;
-    // A state exemption can disappear at a threshold. Search the lower segment first.
-    let high = upperBoundary && calculate(upperBoundary).net >= target ? upperBoundary : Math.max(1, target);
-    while (calculate(high).net < target) {
+    const reaches = cents => calculate(cents / 100).net >= target - 1e-9;
+    // Search integer cents and keep state exemption jumps outside each search segment.
+    const cutoff = upperBoundary ? Math.floor(upperBoundary * 100) : 0;
+    const belowCutoff = cutoff && reaches(cutoff);
+    if (cutoff && !belowCutoff) low = cutoff;
+    let high = belowCutoff ? cutoff : Math.max(low + 1, 100, Math.ceil(target * 100));
+    while (!reaches(high)) {
       high *= 2;
-      if (high > 1e9) throw new RangeError('The target is outside the supported calculation range.');
+      if (high > 1e11) throw new RangeError('The target is outside the supported calculation range.');
     }
-    while (high - low > 0.00001) {
-      const mid = (low + high) / 2;
-      if (calculate(mid).net < target) low = mid;
+    while (high - low > 1) {
+      const mid = Math.floor((low + high) / 2);
+      if (!reaches(mid)) low = mid;
       else high = mid;
     }
-    return Math.ceil(high * 100) / 100;
+    return high / 100;
   }
 
   function usGrossForNet(target, options = {}) {

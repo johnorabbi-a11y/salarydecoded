@@ -41,36 +41,107 @@ function getBands(family) {
   return bands;
 }
 
-function createPhase2Pages(ui, engine) {
+function createPhase2Pages(ui, engine, publishedFamilies) {
   const { a, crumbs, hero, hub, layout, scenarioForm, table, resultPanel } = ui;
   const ukRules = taxData.uk['2026/27'];
   const usRules = taxData.us[2026];
+  const inverseRoute = family => family.country === 'uk' ? 'tools/net-to-gross-calculator' : 'us/net-to-gross-calculator';
+  const calculator = family => family.mode === 'net' ? inverseRoute(family) : `${family.country}/salary-calculator`;
+  const format = family => value => amountLabel(family, value);
+  const hoursFor = family => family.country === 'uk' ? 37.5 : 40;
+  const taxOptions = family => ({ region: family.region, state: family.state });
+  const annualise = (family, amount) => engine.annualise(amount, family.period, hoursFor(family));
+  const estimate = (family, amount) => {
+    const calculate = gross => engine[family.country](gross, taxOptions(family));
+    const annual = annualise(family, amount);
+    return calculate(family.mode === 'net' ? engine.grossForNet(annual, calculate) : annual);
+  };
+  const equivalences = new Map();
+  const equivalentKey = (family, amount) => [family.country, family.region || '', family.state || '',
+    Math.round(annualise(family, amount) * 100)].join(':');
+  for (const family of publishedFamilies) {
+    if (family.mode === 'net') continue;
+    for (const entry of family.entries) {
+      const key = equivalentKey(family, entry.amount);
+      if (!equivalences.has(key)) equivalences.set(key, []);
+      equivalences.get(key).push({ family, entry });
+    }
+  }
+
+  function equivalentLinks(family, entry) {
+    if (family.mode === 'net') return '';
+    const equivalents = (equivalences.get(equivalentKey(family, entry.amount)) || [])
+      .filter(other => other.family.period !== family.period);
+    if (!equivalents.length) return '';
+    return `<p>Same annual gross on another schedule: ${equivalents.map(({ family: other, entry: match }) =>
+      a(match.route, `${format(other)(match.amount)} ${periods[other.period][0]}`)).join(' &middot; ')}.</p>`;
+  }
+
+  function thresholds(family, year) {
+    const n = format(family);
+    if (family.country === 'uk') {
+      const rules = taxData.uk[year];
+      const bands = rules.bands[family.region || 'uk'];
+      return `<p>In ${year}, the standard Personal Allowance is ${n(rules.allowance)} and tapers above ${n(rules.taperStart)} of adjusted net income. The first Income Tax band ends at ${n(bands[0][0])} of taxable pay (after the allowance). Employee National Insurance starts at ${n(rules.ni[0][0])} and changes rate above ${n(rules.ni[1][0])} on this annual basis.</p>`;
+    }
+    const rules = taxData.us[year];
+    const [deduction, medicare, bands] = rules.filing.single;
+    const state = taxData.stateModels[year]?.[family.state];
+    const exemption = state?.deductions?.single ?? state?.deduction;
+    const rate = state?.rate;
+    return `<p>For a ${year} single filer, the federal standard deduction is ${n(deduction)}. The first federal bracket ends at ${n(bands[0])} of taxable income. Social Security is capped at ${n(rules.payroll.socialSecurityCap)} of wages; Additional Medicare Tax starts above ${n(medicare)}.</p>${
+      state && rate !== undefined ? `<p>The modelled state income tax rate is ${(rate * 100).toFixed(2)}%${exemption ? `, with a ${n(exemption)} single-filer allowance or deduction` : ''}${state.deductionCutoffs?.single ? ` through ${n(state.deductionCutoffs.single)} of gross income` : ''}.</p>` : ''}`;
+  }
+
+  function assumption(family) {
+    const schedule = family.period === 'hourly' ? `${hoursFor(family)} hours a week over 52 weeks`
+      : family.period === 'daily' ? '220 paid days per year'
+        : family.period === 'annual' ? 'annual salaries' : `${periods[family.period][2]} pay periods per year`;
+    return family.country === 'uk'
+      ? `2026/27, ${family.region === 'scotland' ? 'Scottish' : 'England, Wales and Northern Ireland'} Income Tax and employee NI, no pension or student loan; ${schedule}.`
+      : `2026, single filer with federal tax and employee FICA${family.state ? ' plus modelled state deductions' : ' only'}; ${schedule}. Excludes local taxes and individual credits. These are annualised estimates, not withholding amounts.`;
+  }
 
   function directory(family, bands) {
     const n = x => amountLabel(family, x);
     const title = family.title;
-    const bandRows = [...bands].map(([route, entries]) => [
-      a(route, `${n(entries[0].amount)} to ${n(entries.at(-1).amount)}`), String(entries.length)
-    ]);
-    const calculateRoute = family.mode === 'net'
-      ? (family.country === 'uk' ? 'tools/net-to-gross-calculator' : 'us/net-to-gross-calculator')
-      : `${family.country}/salary-calculator`;
+    const inverse = family.mode === 'net';
+    const bandRows = [...bands].map(([route, entries]) => {
+      const first = estimate(family, entries[0].amount);
+      const last = estimate(family, entries.at(-1).amount);
+      const endpoints = [first, last].map(r => n(inverse ? r.gross : r.monthly));
+      return [a(route, `${n(entries[0].amount)} to ${n(entries.at(-1).amount)}`), endpoints[0] === endpoints[1] ?
+        endpoints[0] : endpoints.join(' to '), String(entries.length)];
+    });
     return hub(family.directory, `${title} | SalaryDecoded`,
       `Browse ${title.toLowerCase()} from ${n(family.entries[0].amount)} to ${n(family.entries.at(-1).amount)}, with detailed estimates and editable calculations.`,
       title, family.mode === 'net' ? 'Choose your monthly take-home target to see the estimated gross salary needed.'
         : `Choose an amount to see estimated deductions and take-home pay. ${family.state ? taxData.stateModels[2026][family.state].scope : ''}`,
-      `<section class="section"><h2>Browse by amount</h2>${table([['Pay range', 'Examples'], ...bandRows])}
-        <p>${a(calculateRoute, 'Calculate a different amount')}</p></section>`);
+      `<section class="section"><h2>Compare pay ranges</h2><p>${assumption(family)} Estimates show the two endpoints of each range.</p>
+        ${table([[inverse ? 'Monthly take-home target' : 'Gross pay range', inverse ? 'Annual gross needed' : 'Average monthly take-home', 'Examples'], ...bandRows])}
+        <p>${a(calculator(family), 'Calculate a different amount')}</p></section>
+        <section class="section"><h2>Tax thresholds behind the comparisons</h2>${thresholds(family, family.country === 'uk' ? '2026/27' : '2026')}</section>`);
   }
 
   function bandPage(family, route, entries) {
     const n = x => amountLabel(family, x);
     const title = `${family.title}: ${n(entries[0].amount)} to ${n(entries.at(-1).amount)}`;
-    const rows = entries.map(({ amount, route: entryRoute }) => [a(entryRoute, n(amount))]);
+    const inverse = family.mode === 'net';
+    let previous;
+    const rows = entries.map(({ amount, route: entryRoute }) => {
+      const result = estimate(family, amount);
+      const change = previous === undefined ? 'Starting row' : n(result.monthly - previous);
+      previous = result.monthly;
+      return [a(entryRoute, n(amount)), n(result.gross), n(result.monthly),
+        inverse ? n(result.gross - result.net) : change];
+    });
     return hub(route, `${title} | SalaryDecoded`,
       `Find worked estimates for ${family.title.toLowerCase()} between ${n(entries[0].amount)} and ${n(entries.at(-1).amount)}.`,
       title, `Amounts are ${family.mode === 'net' ? 'take-home targets' : 'before tax'} ${periods[family.period][0]}.`,
-      `<section class="section"><h2>Pay examples</h2>${table([['Amount'], ...rows])}<p>${a(family.directory, 'All ranges')}</p></section>`);
+      `<section class="section"><h2>Compare ${inverse ? 'take-home targets' : 'gross pay levels'}</h2><p>${assumption(family)}</p>
+      ${table([[inverse ? 'Monthly target' : 'Gross input', 'Annual gross', 'Average monthly take-home', inverse ? 'Annual deductions' : 'Monthly change vs prior row'], ...rows])}
+      <p>${a(family.directory, 'Compare all ranges')} &middot; ${a(calculator(family), 'Calculate a different amount')}</p></section>
+      <section class="section"><h2>Tax thresholds</h2>${thresholds(family, family.country === 'uk' ? '2026/27' : '2026')}</section>`);
   }
 
   function scenario(family, entry, index) {
@@ -118,8 +189,8 @@ function createPhase2Pages(ui, engine) {
     details.push(['Estimated take-home', n(result.net)]);
     const periodRows = [['Pay schedule', 'Gross', 'Estimated take-home']];
     for (const [id, [, label, periodsPerYear]] of Object.entries(periods)) {
-      if (!periodsPerYear && id !== period) continue;
-      const divisor = periodsPerYear || payUnits;
+      if (!periodsPerYear && id !== period && id !== 'hourly') continue;
+      const divisor = periodsPerYear || (id === 'hourly' ? hours * 52 : payUnits);
       periodRows.push([label, n(salary / divisor), n(result.net / divisor)]);
     }
     let comparisonTitle;
@@ -170,10 +241,12 @@ function createPhase2Pages(ui, engine) {
     const neighbours = [family.entries[index - 1], family.entries[index + 1]].filter(Boolean);
     const dir = bandFor(family, amount);
     const cadenceNote = period === 'biweekly'
-      ? 'This estimate assumes 26 checks and budgets the calendar-month average across 12 months. A two-check month is lower than that average, and an occasional 27-check year changes the calculation.'
+      ? `This estimate assumes 26 checks. A two-check month averages ${n(netInPeriod * 2)}; a three-check month averages ${n(netInPeriod * 3)}. The 12-month budget average is ${n(result.monthly)}. An occasional 27-check year changes the calculation.`
       : period === 'semimonthly'
-        ? 'A semimonthly salary has 24 checks, with two scheduled checks in each calendar month. A biweekly schedule generally has 26 checks.'
-        : 'Pay-period figures distribute an annual estimate. Actual payroll deductions and pay dates can change individual checks.';
+        ? `A semimonthly salary has 24 checks, with two scheduled checks totalling an estimated ${n(result.monthly)} in a calendar month. A biweekly schedule generally has 26 checks.`
+        : period === 'weekly'
+          ? `Four weekly payments total about ${n(netInPeriod * 4)}; five total about ${n(netInPeriod * 5)}. Compare the number of paydays in the actual month with the 12-month average.`
+          : 'Pay-period figures distribute an annual estimate. Actual payroll deductions and pay dates can change individual payments.';
     return layout({
       route, title: `${name} | SalaryDecoded`,
       description: `${summary} View the ${result.year} ${jurisdiction} breakdown and compare the assumptions.`,
@@ -187,7 +260,8 @@ function createPhase2Pages(ui, engine) {
         ], scope) +
         scenarioForm({ country, amount, period, region, state, mode }) +
         `<section class="section"><h2>Estimated annual deductions</h2>${table(details)}<p>Pay basis: ${schedule}. ${scope}</p></section>
-        <section class="section"><h2>Compare pay schedules</h2>${table(periodRows)}<p>${cadenceNote}</p></section>
+        <section class="section"><h2>Compare pay schedules</h2>${table(periodRows)}<p>${cadenceNote} Hourly equivalents assume ${hours} paid hours per week.</p>${equivalentLinks(family, entry)}</section>
+        ${rates(family, salary, result, calculate)}
         <section class="section"><h2>${comparisonTitle}</h2>${table(comparisonRows)}<p>${comparisonNote}</p></section>
         <section class="section"><h2>Sources and nearby amounts</h2><p>${sources.map(([href, label]) => `<a href="${href}">${label}</a>`).join(' &middot; ')}</p>
         <p>${a('tax-assumptions', 'Read the tax assumptions')}</p><div class="link-cloud">${a(dir, 'Browse this pay range')}
@@ -195,7 +269,29 @@ function createPhase2Pages(ui, engine) {
     });
   }
 
-  return { directory, bandPage, scenario, getBands };
+  function rates(family, salary, result, calculate, restricted = false) {
+    const extra = calculate(salary + 100);
+    const retained = extra.net - result.net;
+    return `<section class="section"><h2>Tax thresholds and deduction rates</h2>${thresholds(family, result.year)}
+      <p>Effective deduction rate: <strong>${(result.effective * 100).toFixed(2)}%</strong> of annual gross pay.
+      ${restricted ? 'The historical state model does not support estimating an extra amount on this page.' :
+        `The next ${format(family)(100)} gross would leave about <strong>${format(family)(retained)}</strong> after modelled deductions, an incremental deduction rate of ${(100 - retained).toFixed(2)}%. This is an average across the increment: crossing a threshold or losing an exemption can change it.`}</p></section>`;
+  }
+
+  function legacyDetails(family, entry, available) {
+    const n = format(family);
+    const result = estimate(family, entry.amount);
+    const calculate = gross => engine[family.country](gross, taxOptions(family));
+    const time = hoursFor(family);
+    const directory = a(family.directory, family.title);
+    const band = available ? a(bandFor(family, entry.amount), 'Compare nearby amounts') : '';
+    return rates(family, result.gross, result, calculate) + `<section class="section" data-pay-intent="${entry.intent}" data-annual-gross="${result.gross.toFixed(2)}" data-annual-net="${result.net.toFixed(2)}"><h2>Pay basis and related calculations</h2><p>
+      Average take-home: ${n(result.weekly)} a week, ${n(result.monthly)} a month or ${n(result.net / (52 * time))} per paid hour at ${time} hours a week.
+      ${family.country === 'uk' ? `Annual Income Tax: ${n(result.incomeTax)}; employee National Insurance: ${n(result.ni)}. ` : ''}${assumption(family)}
+      These are not exact payslip deductions.</p>${equivalentLinks(family, entry)}<p>${directory}${band ? ' &middot; ' + band : ''} &middot; ${a('tax-assumptions', 'Official tax sources')}</p></section>`;
+  }
+
+  return { directory, bandPage, scenario, legacyDetails, getBands };
 }
 
 module.exports = { createPhase2Pages };

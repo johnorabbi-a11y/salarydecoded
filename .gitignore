@@ -1,1 +1,4 @@
 salarydecoded/
+/release-*/
+/release-*.inventory.csv
+/release-*.tar.gz

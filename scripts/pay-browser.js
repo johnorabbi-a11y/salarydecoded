@@ -39,6 +39,7 @@
       updateCoverage();
     }
 
+    form.querySelector('button[type="submit"]').disabled = false;
     form.addEventListener('submit', event => {
       event.preventDefault();
       const values = Object.fromEntries(new FormData(form));

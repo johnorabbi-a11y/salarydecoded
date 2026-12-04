@@ -15,6 +15,8 @@ const exactMatches = [];
 const intentFile = path.join(root, 'docs', 'salarydecoded-scenario-intents.csv');
 const records = fs.readFileSync(intentFile, 'utf8').trim().split(/\r?\n/).slice(1);
 let inspected = 0;
+let oldOutcomes = 0;
+const outcomeGroups = new Map();
 
 function readRoute(route) {
   return fs.readFileSync(path.join(root, route, 'index.html'), 'utf8');
@@ -40,7 +42,10 @@ function inspectOutcome(route, intent, html) {
   if (mode === 'net' && !(expected.net >= annual - 0.001 && expected.net - annual < 0.011)) {
     issues.push([route, 'Gross salary does not achieve the target within a cent']);
   }
-  countGroup(outcomes, [country, jurisdiction, mode, gross.toFixed(2), expected.net.toFixed(2)].join(':'));
+  const key = [country, jurisdiction, mode, gross.toFixed(2), expected.net.toFixed(2)].join(':');
+  if (!outcomeGroups.has(key)) outcomeGroups.set(key, []);
+  outcomeGroups.get(key).push([route, period]);
+  return key;
 }
 
 for (const record of records) {
@@ -48,8 +53,9 @@ for (const record of records) {
   if (intents.has(intent)) issues.push([route, 'Same input question as ' + intents.get(intent)]);
   intents.set(intent, route);
   const html = readRoute(route);
-  if (legacy === 'true') continue;
-  inspectOutcome(route, intent, html);
+  const outcome = inspectOutcome(route, intent, html);
+  if (legacy === 'true') { oldOutcomes++; continue; }
+  countGroup(outcomes, outcome);
   inspected++;
   const article = html.match(/<article data-pay-intent=[\s\S]*?<\/article>/)?.[0] || '';
   const readable = article.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -67,15 +73,20 @@ for (const record of records) {
 const report = {
   scenarios: records.length,
   legacyScenarios: records.length - inspected,
+  originalWorkedExamplesChecked: oldOutcomes,
   newWorkedExamplesChecked: inspected,
   duplicateIntentKeys: records.length - intents.size,
   exactWorkedExampleMatches: exactMatches,
   outcomesSharedByDifferentInputUnits: [...outcomes.values()].filter(count => count > 1).length,
+  outcomesSharedIncludingOriginal: [...outcomeGroups.values()].filter(group => group.length > 1).length,
   repeatedTemplateStructures: [...shells.values()].filter(count => count > 1).length,
   largestSharedTemplate: Math.max(0, ...shells.values()),
   issues,
   note: 'Structural repeats are expected. A distinct pay amount, pay unit, gross-versus-net question, or jurisdiction with an applicable tax change has a separate intent. Equal annual equivalents across pay periods are advisory.'
 };
+fs.writeFileSync(path.join(root, 'docs', 'salarydecoded-cross-unit-outcomes.csv'),
+  'outcome,route,inputPeriod\n' + [...outcomeGroups].filter(([, rows]) => rows.length > 1)
+    .flatMap(([outcome, rows]) => rows.map(([route, period]) => [outcome, route, period].join(','))).join('\n') + '\n');
 fs.writeFileSync(path.join(root, 'docs', 'salarydecoded-intent-audit.json'), JSON.stringify(report, null, 2) + '\n');
 console.log(JSON.stringify(report, null, 2));
 if (issues.length) process.exitCode = 1;

@@ -54,7 +54,7 @@ function scenarioForm({ country, amount = 60000, period = 'annual', region = 'uk
         ${field('Postgraduate loan', 'postgraduate', [['no', 'No'], ['yes', 'Yes']], 'no')}` :
           field('State income-tax coverage', 'state', stateOptions, state)}
       </div>
-      <button type="submit">Calculate</button>
+      <button type="submit" disabled>Calculate</button>
       <div class="result" role="status" aria-live="polite" data-pay-output>Enter your figures to see a breakdown.</div>
     </form>
     <p>${uk ? 'Assumes regular employment pay, one job and standard allowances. Daily inputs are employee gross wages. Relief at source, benefits, other income and individual tax codes are outside the model.' :

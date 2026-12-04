@@ -1,13 +1,13 @@
 const fs = require('fs');
 const path = require('path');
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = process.argv[2] ? path.resolve(process.argv[2]) : path.resolve(__dirname, '..');
 const SITE = 'https://salarydecoded.com';
 
 function walk(dir, out = []) {
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, ent.name);
     if (ent.isDirectory()) {
-      if (!['scripts','docs','.git','node_modules'].includes(ent.name)) walk(p, out);
+      if (!['scripts','docs','.git','node_modules'].includes(ent.name) && !fs.existsSync(p + '.inventory.csv')) walk(p, out);
     } else if (ent.name === 'index.html') out.push(path.relative(ROOT, p).replace(/\\/g,'/'));
   }
   return out.sort();
@@ -51,19 +51,42 @@ for (const f of files) {
   if (!desc) issues.push([f,'missing meta description']); else (metas.get(desc) || metas.set(desc,[]).get(desc)).push(f);
   if (h1Count !== 1) issues.push([f,`h1 count ${h1Count}`]); else (h1s.get(h1) || h1s.set(h1,[]).get(h1)).push(f);
   if (canon !== canonicalFor(route)) issues.push([f,`canonical mismatch: ${canon}`]);
+  if (/<meta[^>]*name=["']robots["'][^>]*noindex/i.test(html)) issues.push([f, 'unexpected noindex']);
+  if (!html.includes(`<meta property="og:url" content="${canon}">`)) issues.push([f, 'Open Graph URL mismatch']);
+  if (route.startsWith('uk/') && !html.includes('<html lang="en-GB">')) issues.push([f, 'UK language missing']);
+  if (route.startsWith('us/') && !html.includes('<html lang="en-US">')) issues.push([f, 'US language missing']);
   (canonicals.get(canon) || canonicals.set(canon,[]).get(canon)).push(f);
   if (/\?[\d,]*\d{3}|�|Â£|â‚¬|ï¿½/.test(html)) issues.push([f,'suspicious currency/encoding artifact']);
   for (const block of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
-    try { JSON.parse(block[1]); } catch(e) { issues.push([f,`malformed JSON-LD: ${e.message}`]); }
+    try {
+      const schema = JSON.parse(block[1]);
+      if (schema['@type'] === 'BreadcrumbList') {
+        const items = schema.itemListElement;
+        if (items[0]?.item !== SITE + '/' || items.at(-1)?.item !== canon ||
+            items.some((item, i) => item.position !== i + 1 || !fileSet.has(localForHref(item.item)))) {
+          issues.push([f, 'invalid breadcrumb chain']);
+        }
+      }
+      if (schema['@graph']?.some(item => item['@type'] === 'WebApplication') && !/<form\b|data-calculator=/.test(html)) {
+        issues.push([f, 'WebApplication schema without visible calculator']);
+      }
+      if (schema['@type'] === 'FAQPage' && schema.mainEntity.some(item => !html.includes(`<summary>${item.name}</summary>`))) {
+        issues.push([f, 'FAQ schema without matching visible question']);
+      }
+    } catch(e) { issues.push([f,`malformed JSON-LD: ${e.message}`]); }
   }
-  for (const m of html.matchAll(/(?:href|src)=["']([^"']+)["']/gi)) {
-    const local = localForHref(m[1]);
+  for (const m of html.matchAll(/<(\w+)\b[^<>]*?\s(?:href|src)=["']([^"']+)["']/gi)) {
+    const href = m[2];
+    const local = localForHref(href);
     if (!local) continue;
-    if (local.endsWith('/index.html')) {
-      if (!fileSet.has(local)) issues.push([f,`broken internal link: ${m[1]}`]);
-      else edges.get(f).add(local);
+    if (local === 'index.html' || local.endsWith('/index.html')) {
+      if (!fileSet.has(local)) issues.push([f,`broken internal link: ${href}`]);
+      else if (m[1].toLowerCase() === 'a') {
+        if (href.split('#')[0] !== canonicalFor(routeFor(local)).slice(SITE.length)) issues.push([f, `noncanonical anchor: ${href}`]);
+        edges.get(f).add(local);
+      }
     } else if (!fs.existsSync(path.join(ROOT, local))) {
-      issues.push([f,`broken asset link: ${m[1]}`]);
+      issues.push([f,`broken asset link: ${href}`]);
     }
   }
 }
@@ -71,10 +94,27 @@ for (const [kind, map] of [['title',titles],['description',metas],['h1',h1s],['c
   for (const [value, group] of map) if (group.length > 1) issues.push([group.join('; '),`duplicate ${kind}: ${value}`]);
 }
 const sitemap = read('sitemap.xml');
-const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]);
+const locs = xml => [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
+const children = locs(sitemap);
+const segments = {};
+const sitemapUrls = [];
+if (!/<sitemapindex\b/.test(sitemap) || !children.length || new Set(children).size !== children.length) {
+  issues.push(['sitemap.xml', 'invalid sitemap index']);
+}
+for (const child of children) {
+  const rel = child.startsWith(SITE + '/') ? child.slice(SITE.length + 1) : '';
+  if (!/^sitemaps\/[a-z-]+\.xml$/.test(rel)) { issues.push(['sitemap.xml', 'invalid child URL: ' + child]); continue; }
+  if (!fs.existsSync(path.join(ROOT, rel))) { issues.push(['sitemap.xml', 'missing child: ' + child]); continue; }
+  const xml = read(rel);
+  const urls = locs(xml);
+  if (!/<urlset\b/.test(xml) || !urls.length || urls.length > 50000 || Buffer.byteLength(xml) > 50 * 1024 * 1024) {
+    issues.push([rel, 'invalid child sitemap']);
+  }
+  segments[rel.split('/').pop()] = urls.length;
+  sitemapUrls.push(...urls);
+}
 const expectedUrls = files.map(f => canonicalFor(routeFor(f))).sort();
 const sitemapSorted = sitemapUrls.slice().sort();
-if (!/^<\?xml/.test(sitemap) || !/<urlset\b/.test(sitemap) || /<sitemapindex\b/.test(sitemap)) issues.push(['sitemap.xml','not a classic urlset']);
 if (new Set(sitemapUrls).size !== sitemapUrls.length) issues.push(['sitemap.xml','duplicate sitemap URLs']);
 if (JSON.stringify(expectedUrls) !== JSON.stringify(sitemapSorted)) issues.push(['sitemap.xml','sitemap/canonical inventory mismatch']);
 const robots = fs.readFileSync(path.join(ROOT,'robots.txt'),'utf8');
@@ -91,6 +131,7 @@ const unreachable = files.filter(f => !Number.isFinite(depth[f]));
 const report = {
   indexableUrls: files.length,
   sitemapUrls: sitemapUrls.length,
+  segments,
   reachable: finite.length,
   unreachable: unreachable.length,
   orphans: orphans.length,
@@ -99,8 +140,8 @@ const report = {
   maxDepth: Math.max(...finite),
   weakestLinkedPages: files.map(f=>({ file:f, inbound:inbound[f], depth:depth[f] })).sort((a,b)=>a.inbound-b.inbound || a.depth-b.depth).slice(0,12),
   issues: issues.map(([file, issue]) => ({ file, issue })),
-  pass: issues.length === 0 && orphans.length === 0 && unreachable.length === 0 && percent(finite,.95) <= 3
+  pass: issues.length === 0 && orphans.length === 0 && unreachable.length === 0 && Math.max(...finite) <= 3
 };
-fs.writeFileSync(path.join(ROOT,'docs','salarydecoded-crawl-graph.csv'), 'file,inbound,depth,outgoing\n' + files.map(f=>`${f},${inbound[f]},${depth[f]},${edges.get(f).size}`).join('\n') + '\n');
+if (!process.argv[2]) fs.writeFileSync(path.join(ROOT,'docs','salarydecoded-crawl-graph.csv'), 'file,inbound,depth,outgoing\n' + files.map(f=>`${f},${inbound[f]},${depth[f]},${edges.get(f).size}`).join('\n') + '\n');
 console.log(JSON.stringify(report, null, 2));
 if (!report.pass) process.exit(1);

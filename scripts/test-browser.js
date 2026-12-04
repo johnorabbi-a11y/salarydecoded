@@ -4,18 +4,25 @@ const http = require('node:http');
 const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
-const root = path.resolve(__dirname, '..');
-const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const root = process.argv[2] ? path.resolve(process.argv[2]) : path.resolve(__dirname, '..');
+const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
+  '.xml': 'application/xml', '.txt': 'text/plain' };
 const server = http.createServer((request, response) => {
   let file;
   try {
     const route = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    const candidate = path.resolve(root, '.' + route);
+    if (!candidate.startsWith(root + path.sep) && candidate !== root) throw new Error('Unsupported path');
+    if (!route.endsWith('/') && fs.existsSync(candidate) && fs.statSync(candidate).isDirectory()) {
+      response.writeHead(301, { Location: route + '/' }).end();
+      return;
+    }
     file = path.resolve(root, '.' + route + (route.endsWith('/') ? 'index.html' : ''));
     if (!file.startsWith(root + path.sep) || !mime[path.extname(file)]) throw new Error('Unsupported path');
     response.setHeader('Content-Type', mime[path.extname(file)]);
     response.end(fs.readFileSync(file));
   } catch {
-    response.writeHead(404).end();
+    response.writeHead(404, { 'Content-Type': mime['.html'] }).end(fs.readFileSync(path.join(root, '404.html')));
   }
 });
 
@@ -74,6 +81,9 @@ async function check() {
     await open('/tools/contractor-day-rate-calculator/');
     await page.getByLabel('Type of daily amount').selectOption('contractor');
     await calculate(/invoiced revenue before expenses and tax.*£77,000/s);
+    await page.getByLabel('Type of daily amount').selectOption('self-employed');
+    await page.getByLabel('Annual allowable expenses').fill('5000');
+    await calculate(/profit or loss before tax.*£72,000/s);
     await page.getByLabel('Type of daily amount').selectOption('umbrella');
     await page.getByLabel('Annual assignment costs').fill('5000');
     await calculate(/employee gross pay.*£72,000/s);
@@ -111,8 +121,75 @@ async function check() {
     await page.getByRole('link', { name: '£30,250', exact: true }).click();
     assert.match(await page.locator('h1').textContent(), /£30,250/);
     await calculate(/£25,299\.60/);
+    await open('/tools/percentage-pay-rise-calculator/');
+    await page.getByRole('button', { name: 'Decode result' }).click();
+    assert.match(await page.locator('[data-output]').textContent(), /New annual gross: £63,000/);
+    await open('/tools/overtime-impact-calculator/');
+    await page.getByRole('button', { name: 'Decode result' }).click();
+    assert.match(await page.locator('[data-output]').textContent(), /Additional annual gross: £7,800/);
+    const response = await page.request.get(base + '/not-a-salary/', { maxRedirects: 0 });
+    assert.equal(response.status(), 404);
+    assert.match(await response.text(), /<meta name="robots" content="noindex">/);
+    const redirect = await page.request.get(base + '/uk', { maxRedirects: 0 });
+    assert.equal(redirect.status(), 301);
+    assert.equal(redirect.headers().location, '/uk/');
+    await open('/uk/40000-salary/?amount=1');
+    assert.equal(await page.locator('[rel="canonical"]').getAttribute('href'), 'https://salarydecoded.com/uk/40000-salary/');
+
+    const sample = [
+      '/', '/uk/40000-salary/', '/uk/scotland/49750-salary/', '/uk/hourly/12-71-per-hour/', '/uk/weekly/800-per-week/',
+      '/uk/monthly/3000-per-month/', '/uk/daily/350-per-day/', '/uk/monthly-net-targets/3000-take-home/',
+      '/uk/salaries/', '/uk/salaries/amount-from-30000/', '/us/75000-salary/', '/us/hourly/25-per-hour/',
+      '/us/weekly/1000-per-week/', '/us/biweekly/2050-per-two-weeks/', '/us/semimonthly/2050-per-semimonthly-paycheck/',
+      '/us/monthly/5000-per-month/', '/us/monthly-net-targets/5000-take-home/', '/us/pennsylvania/100000-salary/',
+      '/us/illinois/100000-salary/', '/us/indiana/100000-salary/', '/us/michigan/100000-salary/', '/us/north-carolina/100000-salary/',
+      '/tools/percentage-pay-rise-calculator/', '/tools/contractor-day-rate-calculator/', '/tax-assumptions/'
+    ];
+    await page.addInitScript(() => {
+      window.lab = { lcp: null, cls: 0 };
+      new PerformanceObserver(list => {
+        window.lab.lcp = list.getEntries().at(-1)?.startTime ?? null;
+      }).observe({ type: 'largest-contentful-paint', buffered: true });
+      new PerformanceObserver(list => {
+        window.lab.cls += list.getEntries().filter(entry => !entry.hadRecentInput)
+          .reduce((score, entry) => score + entry.value, 0);
+      }).observe({ type: 'layout-shift', buffered: true });
+    });
+    const lab = [];
+    for (const width of [375, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const route of sample) {
+        await open(route);
+        assert.equal(await page.locator('h1').count(), 1, route);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${route} at ${width}`);
+        assert.equal(await page.locator('[data-commercial]').count(), 0);
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        lab.push({ route, width, ...await page.evaluate(() => window.lab) });
+      }
+    }
+    const noJs = await browser.newPage({ javaScriptEnabled: false });
+    await noJs.goto(base + '/uk/daily/350-per-day/');
+    assert.match(await noJs.locator('h1').textContent(), /350/);
+    assert.match(await noJs.locator('main').textContent(), /Estimated annual deductions/);
+    assert.equal(await noJs.getByRole('button', { name: 'Calculate', exact: true }).isDisabled(), true);
+    await noJs.close();
+    const inputSamples = [];
+    for (const width of [375, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await open('/uk/salary-calculator/');
+      await page.evaluate(() => {
+        const form = document.querySelector('[data-pay-scenario]');
+        form.addEventListener('submit', event => { window.lastSubmitMs = performance.now() - event.timeStamp; }, { once: true });
+      });
+      await calculate(/Annual gross£60,000\.00/);
+      inputSamples.push(await page.evaluate(() => window.lastSubmitMs));
+    }
+    const labLcp = lab.filter(row => row.lcp !== null);
     assert.deepEqual(errors, []);
-    console.log('Desktop and 375px browser checks passed with no console errors.');
+    console.log(JSON.stringify({ samplePages: sample.length, widths: [375, 768, 1280],
+      errors, lcpSamples: labLcp.length, maxLcpMs: Math.max(0, ...labLcp.map(row => row.lcp)),
+      maxObservedCls: Math.max(0, ...lab.map(row => row.cls)),
+      maxSubmitHandlerElapsedMs: Math.max(...inputSamples) }, null, 2));
   } finally {
     await browser.close();
   }

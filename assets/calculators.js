@@ -19,21 +19,40 @@
       const base = calculate(amount);
       let rows;
       if (kind === 'salaryToHourly') {
-        rows = [row('Gross per hour', fmt(base.hourly)), row('Monthly net', fmt(base.monthly)), row('Weekly net', fmt(base.weekly)),
-          row('Every two weeks', fmt(base.biweekly)), row('Twice per month', fmt(base.semimonthly)),
-          row('Comparison annual net', fmt(calculate(comparison).net))];
+        rows = [row('Gross per paid hour', fmt(base.gross / (comparison * 52))), row('Net per paid hour', fmt(base.net / (comparison * 52))),
+          row('Monthly net', fmt(base.monthly)), row('Weekly net', fmt(base.weekly))];
+      } else if (['monthly', 'weekly', 'biweekly'].includes(kind)) {
+        const periods = { monthly: 12, weekly: 52, biweekly: 26 };
+        const names = { monthly: 'Monthly', weekly: 'Weekly', biweekly: 'Every two weeks' };
+        const order = [kind, ...Object.keys(periods).filter(key => key !== kind)];
+        rows = order.flatMap(key => [row(names[key] + ' gross', fmt(base.gross / periods[key])), row(names[key] + ' take-home', fmt(base[key]))]);
+        if (kind === 'biweekly') rows.push(row('Two-check month (net)', fmt(base.biweekly * 2)), row('Three-check month (net)', fmt(base.biweekly * 3)));
       } else if (kind === 'hourlyToSalary') {
-        const result = calculate(engine.annualise(amount, 'hourly', us ? 40 : 37.5));
-        rows = [row('Annual gross', fmt(result.gross)), row('Annual take-home estimate', fmt(result.net)), row('Monthly take-home estimate', fmt(result.monthly))];
-      } else if (kind === 'compare' || kind === 'payRise') {
-        const result = calculate(comparison);
-        rows = [row('Starting monthly net', fmt(base.monthly)), row('Comparison monthly net', fmt(result.monthly)), row('Annual net difference', fmt(result.net - base.net))];
+        const result = calculate(engine.annualise(amount, 'hourly', comparison));
+        rows = [row('Annual gross', fmt(result.gross)), row('Monthly gross', fmt(result.gross / 12)), row('Weekly gross', fmt(result.gross / 52)),
+          row('Annual take-home estimate', fmt(result.net)), row('Monthly take-home estimate', fmt(result.monthly))];
+      } else if (kind === 'overtime') {
+        const extra = comparison * 52 * Number(field('overtimeRate').value);
+        const result = calculate(amount + extra);
+        rows = [row('Additional annual gross', fmt(extra)), row('Additional annual take-home', fmt(result.net - base.net)),
+          row('With overtime: monthly take-home', fmt(result.monthly)),
+          row('Net per extra paid hour', comparison ? fmt((result.net - base.net) / (comparison * 52)) : 'No overtime')];
+      } else if (['compare', 'payRise', 'percentRaise', 'payDifference', 'increaseComparison'].includes(kind)) {
+        const result = calculate(kind === 'percentRaise' ? amount * (1 + comparison / 100) : comparison);
+        const gap = result.gross - base.gross;
+        const netGap = result.net - base.net;
+        rows = [row('Starting annual gross', fmt(base.gross)), row('New annual gross', fmt(result.gross)),
+          row('Starting monthly net', fmt(base.monthly)), row('New monthly net', fmt(result.monthly)),
+          row('Monthly net difference', fmt(netGap / 12)), row('Annual net difference', fmt(netGap))];
+        if (kind === 'payDifference') rows.push(row('Difference as a share of starting gross', amount ? (gap / amount * 100).toFixed(2) + '%' : 'Not applicable'));
+        if (kind === 'increaseComparison') rows.push(row('Share of gross increase retained', gap > 0 ? (netGap / gap * 100).toFixed(2) + '%' : 'Not a gross increase'));
       } else if (kind === 'bonus') {
         const result = calculate(amount + comparison);
         rows = [row('Gross with bonus', fmt(result.gross)), row('Estimated retained bonus', fmt(result.net - base.net))];
       } else if (kind === 'proRata') {
         const result = engine.uk(amount * comparison / 37.5, { pensionPct });
-        rows = [row('Gross pay at ' + comparison + ' weekly hours', fmt(result.gross)), row('Monthly take-home estimate', fmt(result.monthly))];
+        rows = [row('Annual gross at ' + comparison + ' weekly hours', fmt(result.gross)), row('Monthly take-home estimate', fmt(result.monthly)),
+          row('Weekly take-home estimate', fmt(result.weekly))];
       } else if (kind === 'pension' || kind === 'salarySacrifice') {
         const model = engine.uk(amount, { pensionPct, pensionMode: kind === 'salarySacrifice' ? 'sacrifice' : 'net-pay' });
         rows = [row('Monthly net without pension', fmt(engine.uk(amount).monthly)), row('Monthly net with pension', fmt(model.monthly)),
@@ -44,13 +63,14 @@
       } else if (kind === 'taxCode') {
         const taxablePay = amount * (1 - pensionPct / 100);
         rows = [row('Standard allowance estimate', fmt(base.incomeTax)), row('BR-style estimate', fmt(taxablePay * 0.2)),
-          row('0T-style estimate', fmt(engine.bandTax(taxablePay, [[37700, 0.20], [125140, 0.40], [null, 0.45]])))];
+          row('0T-style estimate', fmt(engine.uk(taxablePay, { noAllowance: true }).incomeTax))];
       }
       output.innerHTML = rows.join('<br>');
     });
   }
 
   for (const form of document.querySelectorAll('[data-day-rate]')) {
+    form.querySelector('button[type="submit"]').disabled = false;
     const mode = form.elements.namedItem('employment');
     const costs = form.elements.namedItem('costs');
     const output = form.querySelector('[data-pay-output]');
@@ -129,6 +149,7 @@
       updateCoverage();
     }
 
+    form.querySelector('button[type="submit"]').disabled = false;
     form.addEventListener('submit', event => {
       event.preventDefault();
       const values = Object.fromEntries(new FormData(form));
