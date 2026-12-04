@@ -5,6 +5,8 @@ const { createPayEngine } = require('./pay-engine');
 const { planExpansion, families } = require('./expansion');
 const { scenarioForm } = require('./scenario-form');
 const { renderSitemap } = require('./sitemap');
+const { planPhase2 } = require('./phase2-inventory');
+const { createPhase2Pages } = require('./phase2-pages');
 const engine = createPayEngine(taxData);
 
 const ROOT = path.resolve(__dirname, '..');
@@ -29,6 +31,10 @@ for (const [values, family] of [[ukSalaries, 'ukAnnual'], [hourlyRates, 'ukHourl
   values.push(...expansion.eligible[family]);
   values.sort((a, b) => a - b);
 }
+const phase2 = planPhase2({
+  'uk/salaries': ukSalaries, 'uk/scotland': scotlandSalaries, 'uk/hourly': hourlyRates,
+  'uk/monthly': monthlyGrosses, 'uk/weekly': weeklyGrosses, 'us/salary-guides': usSalaries
+});
 const statePages = [
   ['california', 'California', 100000],
   ['california', 'California', 150000],
@@ -326,13 +332,17 @@ function home() {
     `<section class="home-hero"><div class="hero-copy"><p class="eyebrow">SalaryDecoded</p><h1>Understand what your salary is really worth.</h1><p class="lead">Estimate take-home pay, monthly income, weekly pay and hourly equivalents with clear UK and US salary calculations.</p><p class="actions">${a('uk/salary-calculator','Start with UK salary')} ${a('us/salary-calculator','Start with US salary')}</p></div>${calcBox('salaryToHourly')}</section>` +
     `<section class="section"><h2>Start with the answer, then inspect the calculation</h2><p>SalaryDecoded is built around the calculation first. Each guide shows gross pay, estimated deductions, take-home pay and the assumptions used, then routes you to the next useful comparison.</p>${cards([['uk','UK salary tools','Income Tax, National Insurance, pension examples and selected salary guides.'],['us','US salary tools','Federal tax, FICA, selected state examples and national salary guides.'],['tools/salary-comparison','Decision tools','Compare salaries, pay rises, bonuses and hourly equivalents.']])}</section>` +
     `<section class="section"><h2>Popular salary examples</h2><div class="link-cloud">${popular.map(([r,l])=>a(r,l)).join('')}</div></section>` +
+    `<section class="section"><h2>Browse pay examples</h2>
+    <h3>United Kingdom</h3><div class="link-cloud">${phase2.filter(family => family.country === 'uk').map(family => a(family.directory, family.title)).join(' ')}</div>
+    <h3>United States</h3><div class="link-cloud">${phase2.filter(family => family.country === 'us').map(family => a(family.directory, family.title)).join(' ')}</div>
+    </section>` +
     `<section class="section"><h2>Calculation tools</h2>${cards(tools.map(([r,t,d])=>[r,t,d]))}</section>` +
     `<section class="section"><h2>New salary decision routes</h2>${cards([['guides','Salary guides','Tax, pay-period, pay-rise and deduction explainers.'],['uk/scotland','Scotland salary after tax','Scottish income-tax salary examples with separate calculation context.'],['tools/pay-difference-calculator','Pay difference calculator','Compare two salary outcomes by estimated take-home pay.']])}</section>` +
     `<section class="section"><h2>Trust and assumptions</h2><p>Every result is an estimate, not a payslip replacement. Read the ${a('methodology','methodology')} and ${a('tax-assumptions','tax assumptions')} before using results for decisions.</p></section>` +
     faq([
       ['What does SalaryDecoded calculate?','It estimates gross salary, tax deductions, take-home pay, monthly pay, weekly pay and hourly equivalents for selected UK and US examples.'],
       ['Is the calculator exact?','No. It is an educational estimate based on documented assumptions and simplified scenarios. Actual payroll can differ.'],
-      ['Why are there only selected salary pages?','SalaryDecoded publishes controlled cohorts with clear independent intent, instead of generating every salary permutation.']
+      ['What if my pay amount falls between examples?','Use the calculator for your country to enter your exact amount and timetable. The pay directories group worked examples by pay unit and jurisdiction.']
     ], '')
   });
 }
@@ -700,6 +710,11 @@ function trustPage(route, title, desc) {
     <li><a href="${taxData.stateModels[2025].california.source}">California 2025 state tax</a> and <a href="${taxData.stateModels[2025].california.payrollSource}">California SDI rates</a></li>
     <li><a href="${taxData.stateModels[2025]['new-york'].source}">New York 2025 state tax and recapture</a></li>
     <li><a href="${taxData.stateModels[2026].texas.source}">Texas constitution</a> and <a href="${taxData.stateModels[2026].florida.source}">Florida personal income tax guidance</a></li>
+    ${phase2.filter(family => family.state).map(({ state, jurisdiction }) => {
+      const rule = taxData.stateModels[2026][state];
+      const documents = [[rule.source, 'Tax rate and rules'], [rule.allowancesSource, 'Deduction rules'], [rule.payrollSource, 'Employee payroll contributions']];
+      return `<li>${jurisdiction} (2026): ${documents.filter(([href]) => href).map(([href, label]) => `<a href="${href}">${label}</a>`).join(' &middot; ')}</li>`;
+    }).join('')}
     </ul></section>` : '';
   return layout({ route, title:`${title} | SalaryDecoded`, description:desc, body:
     crumbs([['','Home'],[route,title]]) + hero(title, desc) +
@@ -763,14 +778,46 @@ function generate() {
   for (const route of expansion.routes) {
     if (!inventory.has(route)) throw new Error(`Approved scenario was not rendered: ${route}`);
   }
+  const stateLinks = phase2.filter(family => family.state);
+  const stateDirectory = inventory.get('us/state-salary-guides');
+  inventory.set('us/state-salary-guides', stateDirectory.replace('</main>', `<section class="section"><h2>2026 state income tax examples</h2>
+    <div class="link-cloud">${stateLinks.map(family => a(family.directory, family.jurisdiction)).join(' ')}</div></section></main>`));
+  const phase2Pages = createPhase2Pages({ a, crumbs, hero, hub, layout, scenarioForm, table, resultPanel }, engine);
+  const intentRows = [];
+  for (const family of phase2) {
+    const bands = phase2Pages.getBands(family);
+    const directory = phase2Pages.directory(family, bands);
+    if (family.existingDirectory) {
+      if (!inventory.has(family.directory)) throw new Error(`Expected legacy directory: ${family.directory}`);
+      inventory.set(family.directory, directory);
+    } else {
+      add(family.directory, directory);
+    }
+    for (const [route, entries] of bands) add(route, phase2Pages.bandPage(family, route, entries));
+    for (const [index, entry] of family.entries.entries()) {
+      if (entry.legacy) {
+        if (!inventory.has(entry.route)) throw new Error(`Missing previous scenario: ${entry.route}`);
+      } else {
+        add(entry.route, phase2Pages.scenario(family, entry, index));
+      }
+      intentRows.push({ route: entry.route, intent: entry.intent, family: family.directory, legacy: entry.legacy });
+    }
+  }
   const pages = [...inventory.keys()];
   const sitemap = renderSitemap(pages, url);
   for (const [route, html] of inventory) write(fileFor(route), html);
   write('sitemap.xml', sitemap);
   write('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
   write('docs/salarydecoded-v1-url-manifest.csv', 'route,canonical,family\n' + pages.map(r=>`${r || '/'},${url(r)},${r.split('/')[0] || 'homepage'}`).join('\n') + '\n');
-  write('docs/salarydecoded-v1-architecture.md', `# SalaryDecoded UK Platform Architecture\n\nThis build publishes ${pages.length} indexable URLs in a shallow hierarchy: homepage, UK, US, tools, salary pages, hourly/monthly/weekly pay clusters, comparison pages, guides, selected state pages and trust pages.\n\n## UK annual salary grid\n\n- £10,000-£100,000 at £500 intervals.\n- £101,000-£200,000 at £1,000 intervals.\n- £205,000-£500,000 at £5,000 intervals.\n\nAnnual salary pages generated: ${ukSalaries.length}.\n\n## UK clusters\n\n- Hourly pay pages: ${hourlyRates.length}.\n- Monthly gross-pay pages: ${monthlyGrosses.length}.\n- Weekly gross-pay pages: ${weeklyGrosses.length}.\n- Scotland salary pages: ${scotlandSalaries.length}.\n- Calculator routes: ${tools.length}.\n- Guide routes: ${guidePages.length}.\n\nUS salary, state and comparison routes are preserved.\n`);
+  write('docs/salarydecoded-scenario-intents.csv', 'route,intent,directory,legacy\n' +
+    intentRows.map(row => [row.route, row.intent, row.family, row.legacy].join(',')).join('\n') + '\n');
+  write('docs/salarydecoded-v1-architecture.md', `# SalaryDecoded platform architecture\n\nThe static build publishes ${pages.length} canonical pages. The root links to per-country directories, which link to bounded pay ranges and then to exact scenarios. The sitemap lists the same canonical routes.\n\n## Scenario families\n\n| Directory | Worked examples | New in Phase 2 |\n| --- | ---: | ---: |\n${phase2.map(family => `| /${family.directory}/ | ${family.entries.length} | ${family.entries.filter(entry => !entry.legacy).length} |`).join('\n')}\n\nCurrency amounts, pay units, jurisdiction and gross versus net direction identify each scenario. Tax years, filing choices, custom schedules and optional deductions remain interactive. The exact route-to-intent inventory is in salarydecoded-scenario-intents.csv.\n`);
   write('docs/salarydecoded-prelaunch-audit.md', `# Prelaunch Audit\n\nRun after each build:\n\n\`\`\`\nnode scripts/build.js\nnode scripts/test-calculations.js\nnode scripts/audit-site.js\nnode scripts/audit-similarity.js\n\`\`\`\n\nTargets: zero broken internal links, zero orphans, sitemap/canonical parity, one H1, unique metadata, valid JSON-LD and P95 depth <= 3.\n\nRepresentative pages to inspect: /, /uk/, /uk/salary-calculator/, /uk/20000-salary/, /uk/35000-salary/, /uk/50000-salary/, /uk/100000-salary/, /uk/125000-salary/, /uk/250000-salary/, /uk/hourly/20-per-hour/, /uk/monthly/3000-per-month/, /uk/weekly/800-per-week/, /tools/salary-comparison/, /tools/bonus-calculator/, /tools/net-to-gross-calculator/, /uk/scotland/50000-salary/ and /us/salary-calculator/.\n`);
-  console.log(JSON.stringify({ pages: pages.length, expansion: expansion.totals }, null, 2));
+  console.log(JSON.stringify({ pages: pages.length, expansion: expansion.totals,
+    phase2: phase2.map(family => ({
+      directory: family.directory, scenarios: family.entries.length, added: family.entries.filter(entry => !entry.legacy).length,
+      regionalEquivalentsHeld: family.regionalEquivalentsHeld
+    }))
+  }, null, 2));
 }
 generate();

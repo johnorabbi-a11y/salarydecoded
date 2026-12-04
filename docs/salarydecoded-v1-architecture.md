@@ -1,22 +1,29 @@
-# SalaryDecoded UK Platform Architecture
+# SalaryDecoded platform architecture
 
-This build publishes 700 indexable URLs in a shallow hierarchy: homepage, UK, US, tools, salary pages, hourly/monthly/weekly pay clusters, comparison pages, guides, selected state pages and trust pages.
+The static build publishes 5423 canonical pages. The root links to per-country directories, which link to bounded pay ranges and then to exact scenarios. The sitemap lists the same canonical routes.
 
-## UK annual salary grid
+## Scenario families
 
-- £10,000-£100,000 at £500 intervals.
-- £101,000-£200,000 at £1,000 intervals.
-- £205,000-£500,000 at £5,000 intervals.
+| Directory | Worked examples | New in Phase 2 |
+| --- | ---: | ---: |
+| /uk/salaries/ | 617 | 270 |
+| /uk/scotland/ | 508 | 493 |
+| /uk/hourly/ | 301 | 167 |
+| /uk/weekly/ | 231 | 191 |
+| /uk/monthly/ | 237 | 204 |
+| /uk/daily/ | 159 | 159 |
+| /uk/monthly-net-targets/ | 63 | 63 |
+| /us/salary-guides/ | 448 | 427 |
+| /us/hourly/ | 300 | 300 |
+| /us/weekly/ | 251 | 251 |
+| /us/biweekly/ | 215 | 215 |
+| /us/semimonthly/ | 215 | 215 |
+| /us/monthly/ | 208 | 208 |
+| /us/monthly-net-targets/ | 121 | 121 |
+| /us/illinois/ | 231 | 231 |
+| /us/indiana/ | 231 | 231 |
+| /us/michigan/ | 231 | 231 |
+| /us/north-carolina/ | 231 | 231 |
+| /us/pennsylvania/ | 231 | 231 |
 
-Annual salary pages generated: 347.
-
-## UK clusters
-
-- Hourly pay pages: 134.
-- Monthly gross-pay pages: 33.
-- Weekly gross-pay pages: 40.
-- Scotland salary pages: 15.
-- Calculator routes: 21.
-- Guide routes: 43.
-
-US salary, state and comparison routes are preserved.
+Currency amounts, pay units, jurisdiction and gross versus net direction identify each scenario. Tax years, filing choices, custom schedules and optional deductions remain interactive. The exact route-to-intent inventory is in salarydecoded-scenario-intents.csv.

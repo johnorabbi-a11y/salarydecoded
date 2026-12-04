@@ -1,0 +1,12 @@
+{
+  "scenarios": 5029,
+  "legacyScenarios": 590,
+  "newWorkedExamplesChecked": 4439,
+  "duplicateIntentKeys": 0,
+  "exactWorkedExampleMatches": [],
+  "outcomesSharedByDifferentInputUnits": 477,
+  "repeatedTemplateStructures": 20,
+  "largestSharedTemplate": 1306,
+  "issues": [],
+  "note": "Structural repeats are expected. A distinct pay amount, pay unit, gross-versus-net question, or jurisdiction with an applicable tax change has a separate intent. Equal annual equivalents across pay periods are advisory."
+}

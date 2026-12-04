@@ -97,6 +97,7 @@
     const period = form.elements.namedItem('period');
     const year = form.elements.namedItem('year');
     const loan = form.elements.namedItem('loan');
+    const state = form.elements.namedItem('state');
 
     function showSchedule() {
       for (const label of form.querySelectorAll('[data-period-field]')) {
@@ -114,23 +115,41 @@
         loan.querySelector('[value="plan5"]').disabled = historical;
       });
     }
+    if (state) {
+      const updateCoverage = () => {
+        for (const option of state.options) {
+          if (option.value) {
+            const name = option.dataset.stateName ?? option.textContent.replace(/ \(federal only\)$/, '');
+            option.dataset.stateName = name;
+            option.textContent = engine.stateIsInteractive(year.value, option.value) ? name : `${name} (federal only)`;
+          }
+        }
+      };
+      year.addEventListener('change', updateCoverage);
+      updateCoverage();
+    }
 
     form.addEventListener('submit', event => {
       event.preventDefault();
       const values = Object.fromEntries(new FormData(form));
       const uk = form.dataset.payScenario === 'uk';
       const money = new Intl.NumberFormat(uk ? 'en-GB' : 'en-US', { style: 'currency', currency: uk ? 'GBP' : 'USD' });
+      const usOptions = {
+        year: values.year, filing: values.filing,
+        state: engine.stateIsInteractive(values.year, values.state) ? values.state : null
+      };
       const calculate = uk ? gross => engine.uk(gross, {
         region: values.region, year: values.year, pensionPct: Number(values.pension), pensionMode: values.pensionMode,
         loan: values.loan, postgraduate: values.postgraduate === 'yes'
-      }) : gross => engine.us(gross, {
-        year: values.year, filing: values.filing, state: ['texas', 'florida'].includes(values.state) ? values.state : null
-      });
+      }) : gross => engine.us(gross, usOptions);
 
       try {
         const annual = engine.annualise(Number(values.amount), values.period, Number(values.hours || (uk ? 37.5 : 40)),
           Number(values.weeks || 52), Number(values.days || 220));
-        const gross = form.dataset.mode === 'net' ? engine.grossForNet(annual, calculate) : annual;
+        let gross = annual;
+        if (form.dataset.mode === 'net') {
+          gross = uk ? engine.grossForNet(annual, calculate) : engine.usGrossForNet(annual, usOptions);
+        }
         const calc = calculate(gross);
         const rows = [
           ['Annual gross', calc.gross],
@@ -143,6 +162,7 @@
         ];
         if (!uk && values.state) {
           rows.splice(4, 0, ['State income tax', calc.stateTax === null ? 'Excluded from this estimate' : money.format(calc.stateTax)]);
+          if (calc.statePayroll) rows.splice(5, 0, [calc.statePayrollLabel || 'State payroll contribution', calc.statePayroll]);
         }
         if (values.period === 'hourly') {
           rows.push(['Take-home per paid hour', calc.net / (Number(values.hours) * Number(values.weeks))]);

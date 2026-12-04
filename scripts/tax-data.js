@@ -98,6 +98,41 @@ module.exports = {
         source: 'https://www.tax.ny.gov/forms/html-instructions/2025/it/it201i-2025.htm'
       }
     },
-    2026: { texas, florida }
+    2026: {
+      texas, florida,
+      illinois: {
+        rate: 0.0495,
+        deductions: { single: 2925, joint: 5850, separate: 2925, head: 2925 },
+        deductionCutoffs: { single: 250000, joint: 500000, separate: 250000, head: 250000 },
+        source: 'https://tax.illinois.gov/forms/withholding/currentyear/il-700-t-withholding-guide-tables.html',
+        allowancesSource: 'https://tax.illinois.gov/questionsandanswers/answer.851.html',
+        scope: 'Uses the Illinois personal exemption for the stated filing status. Other exemptions and credits are outside the estimate.'
+      },
+      indiana: {
+        rate: 0.0295,
+        deductions: { single: 1000, joint: 2000, separate: 1000, head: 1000 },
+        source: 'https://secure.in.gov/dor/files/dn01.pdf',
+        scope: 'Includes Indiana state income tax and the basic personal exemption. County income tax is separate and excluded.'
+      },
+      michigan: {
+        rate: 0.0425,
+        deductions: { single: 5900, joint: 11800, separate: 5900, head: 5900 },
+        source: 'https://www.michigan.gov/taxes/business-taxes/withholding/calendar-year-tax-information',
+        scope: 'Includes Michigan state income tax and the basic personal exemption. City income tax is excluded.'
+      },
+      'north-carolina': {
+        rate: 0.0399,
+        deductions: { single: 12750, joint: 25500, separate: 12750, head: 19125 },
+        source: 'https://www.ncdor.gov/taxes-forms/individual-income-tax/tax-rate-schedules',
+        allowancesSource: 'https://www.ncdor.gov/individual-estimated-income-tax/open#page=3',
+        scope: 'Uses the North Carolina standard deduction. Dependants, state credits and other adjustments are outside the estimate.'
+      },
+      pennsylvania: {
+        rate: 0.0307, payrollRate: 0.0007, payrollLabel: 'Pennsylvania employee unemployment contribution',
+        source: 'https://www.pa.gov/agencies/revenue/resources/tax-rates',
+        payrollSource: 'https://www.pa.gov/agencies/dli/resources/for-employers-and-educators/how-to-file/uc-tax/yearly-tax-highlights',
+        scope: 'Includes Pennsylvania state income tax and employee unemployment contributions. Local earned income and services taxes are excluded.'
+      }
+    }
   }
 };

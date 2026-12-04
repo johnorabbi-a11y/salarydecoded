@@ -75,9 +75,15 @@ function createPayEngine(data) {
         stateTax += (taxable * rate - stateTax) * fraction;
       }
     }
+    if (supported && stateModel.rate !== undefined) {
+      const cutoff = stateModel.deductionCutoffs?.[filing] ?? Infinity;
+      const exemption = gross <= cutoff ? stateModel.deductions?.[filing] ?? 0 : 0;
+      stateTax = Math.max(0, gross - exemption) * stateModel.rate;
+    }
     return {
       ...payPeriods(gross, gross - federal - socialSecurity - medicare - (stateTax ?? 0) - statePayroll, 40),
-      federal, socialSecurity, medicare, additionalMedicare, stateTax, statePayroll, year
+      federal, socialSecurity, medicare, additionalMedicare, stateTax, statePayroll,
+      statePayrollLabel: supported ? stateModel.payrollLabel : undefined, year
     };
   }
 
@@ -90,11 +96,12 @@ function createPayEngine(data) {
     return amount * factors[period];
   }
 
-  function grossForNet(target, calculate) {
+  function grossForNet(target, calculate, upperBoundary) {
     nonNegative(target, 'Target take-home pay');
     if (target === 0) return 0;
     let low = 0;
-    let high = Math.max(1, target);
+    // A state exemption can disappear at a threshold. Search the lower segment first.
+    let high = upperBoundary && calculate(upperBoundary).net >= target ? upperBoundary : Math.max(1, target);
     while (calculate(high).net < target) {
       high *= 2;
       if (high > 1e9) throw new RangeError('The target is outside the supported calculation range.');
@@ -107,7 +114,17 @@ function createPayEngine(data) {
     return Math.ceil(high * 100) / 100;
   }
 
-  return { bandTax, uk, us, annualise, grossForNet };
+  function usGrossForNet(target, options = {}) {
+    const stateModel = data.stateModels[options.year ?? '2026']?.[options.state];
+    return grossForNet(target, gross => us(gross, options), stateModel?.deductionCutoffs?.[options.filing ?? 'single']);
+  }
+
+  function stateIsInteractive(year, state) {
+    const model = data.stateModels[year]?.[state];
+    return Boolean(model && !model.onlyGross);
+  }
+
+  return { bandTax, uk, us, annualise, grossForNet, usGrossForNet, stateIsInteractive };
 }
 
 module.exports = { createPayEngine };

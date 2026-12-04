@@ -86,6 +86,31 @@ async function check() {
     assert.match(await page.locator('[data-output]').textContent(), /£3,150\.6/);
     await open('/us/new-york/150000-salary/');
     assert.match(await page.locator('main').textContent(), /2025 single-filer/);
+    await open('/us/pennsylvania/100000-salary/');
+    assert.equal(await page.getByLabel('State income-tax coverage').inputValue(), 'pennsylvania');
+    await calculate(/State income tax\$3,070\.00.*Pennsylvania employee unemployment contribution\$70\.00/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.getByLabel('Tax year').selectOption('2025');
+    await calculate(/Excluded from this estimate/);
+
+    await open('/us/biweekly/2050-per-two-weeks/');
+    assert.equal(await page.getByLabel('Pay period').inputValue(), 'biweekly');
+    await calculate(/Every two weeks\$1,731\.02/);
+    await open('/us/semimonthly/2050-per-semimonthly-paycheck/');
+    await calculate(/Twice a month\$1,738\.01/);
+    await open('/uk/scotland/49750-salary/');
+    assert.equal(await page.getByLabel('Income Tax region').inputValue(), 'scotland');
+    await calculate(/£8,877\.05/);
+    await open('/uk/daily/350-per-day/');
+    await calculate(/£77,000\.00/);
+    await page.getByLabel('Paid days per year').fill('200');
+    await calculate(/£70,000\.00/);
+    await open('/us/monthly-net-targets/5000-take-home/');
+    await calculate(/Annual take-home estimate\$60,000\.00/);
+    await open('/uk/salaries/amount-from-30000/');
+    await page.getByRole('link', { name: '£30,250', exact: true }).click();
+    assert.match(await page.locator('h1').textContent(), /£30,250/);
+    await calculate(/£25,299\.60/);
     assert.deepEqual(errors, []);
     console.log('Desktop and 375px browser checks passed with no console errors.');
   } finally {

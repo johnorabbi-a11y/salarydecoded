@@ -1,67 +1,81 @@
-const fs = require('fs');
-const path = require('path');
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { createPayEngine } = require('./pay-engine');
+const taxData = require('./tax-data');
 
-const ROOT = path.resolve(__dirname, '..');
+const root = path.resolve(__dirname, '..');
+const engine = createPayEngine(taxData);
+const issues = [];
+const intents = new Map();
+const shells = new Map();
+const outcomes = new Map();
+const mainText = new Map();
+const exactMatches = [];
+const intentFile = path.join(root, 'docs', 'salarydecoded-scenario-intents.csv');
+const records = fs.readFileSync(intentFile, 'utf8').trim().split(/\r?\n/).slice(1);
+let inspected = 0;
 
-function walk(dir, out = []) {
-  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-    const p = path.join(dir, ent.name);
-    if (ent.isDirectory()) {
-      if (!['scripts','docs','.git','node_modules','assets'].includes(ent.name)) walk(p, out);
-    } else if (ent.name === 'index.html') {
-      out.push(path.relative(ROOT, p).replace(/\\/g, '/'));
-    }
+function readRoute(route) {
+  return fs.readFileSync(path.join(root, route, 'index.html'), 'utf8');
+}
+
+function countGroup(map, key) {
+  map.set(key, (map.get(key) || 0) + 1);
+}
+
+function inspectOutcome(route, intent, html) {
+  const [country, jurisdiction, mode, period, amountCents] = intent.split(':');
+  const state = country === 'us' && jurisdiction !== 'national' ? jurisdiction : undefined;
+  const region = jurisdiction === 'scotland' ? 'scotland' : 'uk';
+  const annual = engine.annualise(Number(amountCents) / 100, period, country === 'uk' ? 37.5 : 40);
+  const calculate = gross => country === 'uk' ? engine.uk(gross, { region }) : engine.us(gross, { state });
+  const gross = mode === 'net' ? engine.grossForNet(annual, calculate) : annual;
+  const expected = calculate(gross);
+  const values = html.match(/data-pay-intent="([^"]+)" data-annual-gross="([^"]+)" data-annual-net="([^"]+)"/);
+  if (!values || values[1] !== intent || values[2] !== gross.toFixed(2) || values[3] !== expected.net.toFixed(2)) {
+    issues.push([route, 'Rendered calculation does not match its intent']);
   }
-  return out.sort();
-}
-
-function textFor(file) {
-  const html = fs.readFileSync(path.join(ROOT, file), 'utf8')
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&pound;/g, ' pound ')
-    .replace(/&amp;/g, ' and ')
-    .toLowerCase();
-  return new Set(html.split(/[^a-z0-9]+/).filter(w => w.length > 3));
-}
-
-function jaccard(a, b) {
-  let inter = 0;
-  for (const item of a) if (b.has(item)) inter++;
-  return inter / Math.max(1, a.size + b.size - inter);
-}
-
-const files = walk(ROOT);
-const vectors = new Map(files.map(f => [f, textFor(f)]));
-const rows = [];
-for (const file of files) {
-  let bestFile = '';
-  let bestScore = 0;
-  for (const other of files) {
-    if (file === other) continue;
-    const score = jaccard(vectors.get(file), vectors.get(other));
-    if (score > bestScore) {
-      bestScore = score;
-      bestFile = other;
-    }
+  if (state && !(expected.stateTax > 0)) issues.push([route, 'Regional estimate lacks a state tax difference']);
+  if (mode === 'net' && !(expected.net >= annual - 0.001 && expected.net - annual < 0.011)) {
+    issues.push([route, 'Gross salary does not achieve the target within a cent']);
   }
-  rows.push({ file, nearest: bestFile, similarity: bestScore });
+  countGroup(outcomes, [country, jurisdiction, mode, gross.toFixed(2), expected.net.toFixed(2)].join(':'));
 }
 
-const csv = ['file,nearest,similarity', ...rows.map(r => `${r.file},${r.nearest},${r.similarity.toFixed(3)}`)].join('\n') + '\n';
-fs.writeFileSync(path.join(ROOT, 'docs', 'salarydecoded-cohort2-similarity.csv'), csv);
+for (const record of records) {
+  const [route, intent, , legacy] = record.split(',');
+  if (intents.has(intent)) issues.push([route, 'Same input question as ' + intents.get(intent)]);
+  intents.set(intent, route);
+  const html = readRoute(route);
+  if (legacy === 'true') continue;
+  inspectOutcome(route, intent, html);
+  inspected++;
+  const article = html.match(/<article data-pay-intent=[\s\S]*?<\/article>/)?.[0] || '';
+  const readable = article.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const fingerprint = crypto.createHash('sha256').update(readable).digest('hex');
+  if (mainText.has(fingerprint)) {
+    const other = mainText.get(fingerprint);
+    if (exactMatches.length < 10) exactMatches.push([route, other]);
+    issues.push([route, 'Identical worked example text as ' + other]);
+  }
+  mainText.set(fingerprint, route);
+  const tags = [...article.matchAll(/<\/?([a-z0-9]+)/g)].map(match => match[1]).join(',');
+  countGroup(shells, tags);
+}
 
-const risky = rows.filter(r => r.similarity >= 0.86);
 const report = {
-  pagesChecked: rows.length,
-  highSimilarityThreshold: 0.86,
-  highSimilarityPairs: risky.length,
-  maxSimilarity: Math.max(...rows.map(r => r.similarity)).toFixed(3),
-  examples: risky.slice(0, 12).map(r => ({ file: r.file, nearest: r.nearest, similarity: r.similarity.toFixed(3) })),
-  advisory: true,
-  note: 'This audit is a similarity warning report, not a blocking duplicate-signal test. Use scripts/audit-site.js for hard duplicate title, description, H1, canonical and crawl checks.'
+  scenarios: records.length,
+  legacyScenarios: records.length - inspected,
+  newWorkedExamplesChecked: inspected,
+  duplicateIntentKeys: records.length - intents.size,
+  exactWorkedExampleMatches: exactMatches,
+  outcomesSharedByDifferentInputUnits: [...outcomes.values()].filter(count => count > 1).length,
+  repeatedTemplateStructures: [...shells.values()].filter(count => count > 1).length,
+  largestSharedTemplate: Math.max(0, ...shells.values()),
+  issues,
+  note: 'Structural repeats are expected. A distinct pay amount, pay unit, gross-versus-net question, or jurisdiction with an applicable tax change has a separate intent. Equal annual equivalents across pay periods are advisory.'
 };
-
-fs.writeFileSync(path.join(ROOT, 'docs', 'salarydecoded-cohort2-similarity-summary.json'), JSON.stringify(report, null, 2));
+fs.writeFileSync(path.join(root, 'docs', 'salarydecoded-intent-audit.json'), JSON.stringify(report, null, 2) + '\n');
 console.log(JSON.stringify(report, null, 2));
+if (issues.length) process.exitCode = 1;
